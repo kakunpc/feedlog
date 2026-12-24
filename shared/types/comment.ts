@@ -29,6 +29,11 @@ export interface CommentItem {
   }
   editedAt: string | null
   createdAt: string
+  translation?: {
+    locale: string
+    sourceLocale: string | null
+    content?: string
+  } | null
   children?: CommentItem[]
   mergedPost?: {
     post: {

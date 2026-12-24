@@ -1,5 +1,5 @@
 import { lockFeedback } from './feedback-lock'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { board, comment, commentLike, conversation, message, post, postSearch, postSubscription, postUnread, vote, member, user } from '../db/schemas'
 import { createPostSchema, updatePostSchema } from '../../shared/schemas/post'
@@ -39,7 +39,7 @@ export async function updateFeedback(context: ContentContext, id: string, body: 
   let nextAssignee: { id: string; name: string | null } | undefined
   if (input.assigneeId) {
     [nextAssignee] = await context.db.select({ id: user.id, name: user.name }).from(member)
-      .innerJoin(user, eq(member.userId, user.id)).where(and(eq(member.organizationId, context.orgId), eq(member.userId, input.assigneeId), inArray(member.role, ['contributor', 'manager', 'owner']))).limit(1)
+      .innerJoin(user, eq(member.userId, user.id)).where(and(eq(member.organizationId, context.orgId), eq(member.userId, input.assigneeId), isNull(member.suspendedAt), inArray(member.role, ['contributor', 'manager', 'owner']))).limit(1)
     if (!nextAssignee) throw contentError(400, 'Assignee must be a dashboard member of this workspace')
   }
   const [previousAssignee] = assigneeChanged && existing.assigneeId

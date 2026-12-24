@@ -10,6 +10,7 @@ import { findOwnMemberPreference, findStaffFeedbackRecipients, saveMemberNotific
 import { renderNotificationEmail } from '../server/utils/email-templates'
 import { requireOrgMember } from '../server/utils/auth'
 import { registerEmailProvider, type SendEmailOptions } from '../server/utils/email'
+import { emailBrandName } from '../server/utils/email-brand'
 import { sendNotification } from '../server/utils/notification-send'
 import { registerPostLinkBuilder } from '../server/utils/post-link-builder'
 
@@ -39,17 +40,18 @@ test('patch only accepts the documented boolean and rejects identity overrides',
 async function fixture() {
   const client = new PGlite()
   await client.exec(`
-    CREATE TABLE "user" (id text PRIMARY KEY, name text NOT NULL, email text NOT NULL);
+    CREATE TABLE "user" (id text PRIMARY KEY, name text NOT NULL, email text NOT NULL, locale varchar(16));
     CREATE TABLE organization (id text PRIMARY KEY, name text NOT NULL);
     CREATE TABLE member (
       id text PRIMARY KEY,
       user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
       organization_id text NOT NULL REFERENCES organization(id) ON DELETE CASCADE,
-      role text NOT NULL
+      role text NOT NULL,
+      suspended_at timestamp
     );
-    INSERT INTO "user" VALUES
-      ('a', 'Alex', 'a@example.invalid'), ('b', 'Blair', 'b@example.invalid'),
-      ('c', 'Casey', 'c@example.invalid'), ('actor', 'Actor', 'actor@example.invalid');
+    INSERT INTO "user"(id, name, email) VALUES
+      ('a', 'Alex', 'a@example.com'), ('b', 'Blair', 'b@example.com'),
+      ('c', 'Casey', 'c@example.com'), ('actor', 'Actor', 'actor@example.com');
     INSERT INTO organization VALUES ('one', 'First workspace'), ('two', 'Second workspace');
     INSERT INTO member VALUES
       ('one-a', 'a', 'one', 'owner'), ('one-b', 'b', 'one', 'manager'),
@@ -57,6 +59,10 @@ async function fixture() {
       ('two-a', 'a', 'two', 'owner');
   `)
   await client.exec(await readFile(new URL('../server/db/migrations/0016_member_preferences.sql', import.meta.url), 'utf8'))
+  await client.exec(`
+    ALTER TABLE member_preference ADD COLUMN IF NOT EXISTS locale varchar(16);
+    ALTER TABLE member_preference ADD COLUMN IF NOT EXISTS inbox_translation jsonb NOT NULL DEFAULT '{}'::jsonb;
+  `)
   return { client, db: drizzle(client) }
 }
 
@@ -65,6 +71,10 @@ test('database preferences isolate members, merge keys, follow roles, and cascad
   try {
     const recipientIds = async (org = 'one') => (await findStaffFeedbackRecipients(db, org, 'actor')).map(row => row.userId).sort()
     assert.deepEqual(await recipientIds(), ['a', 'b'])
+    // Suspended members receive no notification email.
+    await client.exec("UPDATE member SET suspended_at = now() WHERE id = 'one-b'")
+    assert.deepEqual(await recipientIds(), ['a'])
+    await client.exec("UPDATE member SET suspended_at = NULL WHERE id = 'one-b'")
     const original = await findOwnMemberPreference(db, 'one', 'a')
     assert.equal(original?.preference, null)
     assert.equal(original?.organization.name, 'First workspace')
@@ -178,13 +188,14 @@ test('only staff feedback emails link to personal settings, in HTML and plain te
 test('delivery uses the organization link builder for settings without sending external email', async () => {
   const delivered: SendEmailOptions[] = []
   const previousProvider = process.env.EMAIL_PROVIDER
+  Object.assign(globalThis, { emailBrandName })
   registerEmailProvider({ name: 'preference-test', send: async options => { delivered.push(options) } })
   process.env.EMAIL_PROVIDER = 'preference-test'
   registerPostLinkBuilder((slug, path) => `https://${slug}.example.com${path}`)
   try {
     for (const typeKey of ['post.created', 'post.user_commented', 'post.admin_replied', 'post.status_changed'] as const) {
       await sendNotification({
-        orgId: 'one', orgSlug: 'first', brandColor: '#C45A46', recipientEmail: 'a@example.invalid',
+        orgId: 'one', orgSlug: 'first', brandColor: '#C45A46', recipientEmail: 'a@example.com',
         typeKey, postSlug: 'test', postTitle: 'Test', payload: {}, requestOrigin: 'https://another.example.com',
       })
     }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onClickOutside } from '@vueuse/core'
 
-const props = defineProps<{
+defineProps<{
   open: boolean
 }>()
 
@@ -33,25 +33,75 @@ const styleOptions = computed(() => [
     id: 'concise' as AiStyle,
     name: t('changelog.ai.styles.concise.name'),
     desc: t('changelog.ai.styles.concise.desc'),
-    example: `<p><strong>ダークモード切り替え機能</strong></p><p class="mt-1.5">個人設定からライトテーマとダークテーマを手動で切り替えられるようになりました。端末の設定に合わせて自動的に切り替えることもできます。</p>`,
+    example: {
+      title: 'Dark Mode Toggle',
+      paragraphs: [
+        'You can now manually switch between light and dark themes in your personal settings, or let it sync automatically with your system preferences.',
+      ],
+      bullets: [] as string[],
+      sections: [] as { prefix: string; heading: string; items: string[] }[],
+    },
   },
   {
     id: 'structured' as AiStyle,
     name: t('changelog.ai.styles.structured.name'),
     desc: t('changelog.ai.styles.structured.desc'),
-    example: `<p><strong>v0.3.0 — 🌙 ダークモードとパフォーマンス改善</strong></p><p class="mt-1.5">多くのご要望をいただいていたダークモードを追加し、ロードマップの表示速度を大幅に改善しました。</p><p class="mt-3">💎 <strong>改善</strong></p><ul class="mt-1 ml-4 list-disc space-y-0.5"><li>個人設定にダークモード切り替えを追加</li><li>ドラッグ操作中のロードマップの描画遅延を軽減</li><li>多数のフィードバックを表示する際の読み込みを高速化</li></ul><p class="mt-3">🐞 <strong>修正</strong></p><ul class="mt-1 ml-4 list-disc space-y-0.5"><li>モバイル端末でアバターが表示されない問題を修正</li><li>添付ファイル付きコメントを削除すると強制終了する問題を修正</li></ul>`,
+    example: {
+      title: 'v0.3.0 — 🌙 Dark Mode & Performance',
+      paragraphs: [
+        'This release brings the highly requested Dark Mode and significant performance improvements to the roadmap board.',
+      ],
+      bullets: [] as string[],
+      sections: [
+        {
+          prefix: '💎 ',
+          heading: 'Improvements',
+          items: [
+            'Added a dark mode toggle in personal settings',
+            'Reduced roadmap column repaint lag during drag-and-drop',
+            'Faster skeleton loading for large feedback boards',
+          ],
+        },
+        {
+          prefix: '🐞 ',
+          heading: 'Fixes',
+          items: [
+            "Fixed an issue where avatars wouldn't load on mobile devices",
+            'Resolved a crash when deleting comments with attachments',
+          ],
+        },
+      ],
+    },
   },
   {
     id: 'benefit-led' as AiStyle,
     name: t('changelog.ai.styles.benefitLed.name'),
     desc: t('changelog.ai.styles.benefitLed.desc'),
-    example: `<p><strong>ダークモードで夜間の作業をもっと快適に 🌙</strong></p><p class="mt-1.5">FeedLogをダークモードに切り替えられるようになりました。暗い環境でもフィードバックを読みやすく、目への負担を抑えながら管理できます。</p><ul class="mt-2 ml-4 list-disc space-y-0.5"><li>手動切り替えと端末テーマとの自動同期に対応</li><li>目の疲れを軽減する高コントラスト配色</li><li>ボード、ロードマップ、管理画面のすべてで利用可能</li></ul>`,
+    example: {
+      title: 'Work comfortably at night with Dark Mode 🌙',
+      paragraphs: [
+        'Stop straining your eyes during late-night triage sessions! You can now switch Feedlog to dark mode, making it easier to read and manage feedback in low-light environments.',
+      ],
+      bullets: [
+        'Toggle manually or sync with your system theme',
+        'High-contrast colors designed specifically to reduce eye fatigue',
+        'Available across all boards, roadmaps, and the admin dashboard',
+      ],
+      sections: [] as { prefix: string; heading: string; items: string[] }[],
+    },
   },
   {
     id: 'witty' as AiStyle,
     name: t('changelog.ai.styles.witty.name'),
     desc: t('changelog.ai.styles.witty.desc'),
-    example: `<p><strong>FeedLog v0.2.9</strong></p><p class="mt-1.5">ついに照明を落とす準備が整いました！ダークモードが正式に利用できます。週末にはロードマップを隅々まで掃除して、潜んでいた厄介な不具合も退治しました。これまで以上に快適なフィードバック探しをお楽しみください！</p>`,
+    example: {
+      title: 'Feedlog v0.2.9',
+      paragraphs: [
+        'We finally paid the electricity bill and turned off the lights! Dark mode is now officially available. We also spent the weekend sweeping the floors and squashing a few pesky bugs that were crawling around the roadmap board. Everything is now shipshape and running smoothly. Happy feedback hunting!',
+      ],
+      bullets: [] as string[],
+      sections: [] as { prefix: string; heading: string; items: string[] }[],
+    },
   },
 ])
 
@@ -84,8 +134,8 @@ async function handleGenerateAndApply() {
       },
     })
     emit('apply', result)
-  } catch (e: any) {
-    error.value = e?.data?.message || t('changelog.ai.generateFailed')
+  } catch (e: unknown) {
+    error.value = (e as { data?: { message?: string } })?.data?.message || t('changelog.ai.generateFailed')
   } finally {
     generating.value = false
   }
@@ -198,10 +248,21 @@ async function handleGenerateAndApply() {
                   @click.stop
                 >
                   <p class="mb-2.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{{ $t('changelog.ai.examplePreview') }}</p>
-                  <div
-                    class="text-[13px] text-popover-foreground leading-relaxed"
-                    v-html="opt.example"
-                  />
+                  <div class="text-[13px] text-popover-foreground leading-relaxed">
+                    <p><strong>{{ opt.example.title }}</strong></p>
+                    <p v-for="(paragraph, pIdx) in opt.example.paragraphs" :key="pIdx" class="mt-1.5">
+                      {{ paragraph }}
+                    </p>
+                    <ul v-if="opt.example.bullets.length" class="mt-2 ml-4 list-disc space-y-0.5">
+                      <li v-for="(item, bIdx) in opt.example.bullets" :key="bIdx">{{ item }}</li>
+                    </ul>
+                    <template v-for="(section, sIdx) in opt.example.sections" :key="sIdx">
+                      <p class="mt-3">{{ section.prefix }}<strong>{{ section.heading }}</strong></p>
+                      <ul class="mt-1 ml-4 list-disc space-y-0.5">
+                        <li v-for="(item, iIdx) in section.items" :key="iIdx">{{ item }}</li>
+                      </ul>
+                    </template>
+                  </div>
                 </div>
               </div>
             </div>

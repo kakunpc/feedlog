@@ -1,10 +1,9 @@
 # Updating the Discord OAuth fork
 
-This integration is based on `linkcraftstudio/feedlog` main commit
-`33a081a8273125f7305c19330e44fe1cceadd114` (2026-10-20), after the
-v0.6.0 release. The PR targets `discord_oauth` and keeps its custom features.
-All three Docker stages pin Node 22.23.4 and the official multi-platform
-base digest for the 2026-10-21 security release.
+This integration includes `linkcraftstudio/feedlog` through
+`5c1f9a89373a85930ffb0bf5ce8ce3f1794cbe7c` (2026-12-22).
+All Docker stages pin the Node 24 slim image by digest. Build for the
+deployment architecture because the fork uses sharp to convert images.
 
 ## Compatibility
 
@@ -12,27 +11,25 @@ base digest for the 2026-10-21 security release.
   `<BETTER_AUTH_URL>/api/auth/callback/discord`. With only Discord configured,
   email login remains disabled unless explicitly enabled. As with upstream's
   Google/GitHub providers, subsequent sign-ins preserve in-app profile edits.
-- Japanese remains the portal default. The 534 remaining English UI messages
-  in the Japanese catalog are translated, including Help, Inbox, MCP and the
-  Markdown editor. Product names, technical units, sample email addresses and
-  interpolation syntax are preserved.
+- With no organization language settings, the default is Japanese. The
+  portal uses the language cookie and browser preferences first. The upstream
+  URL scheme uses unprefixed routes for English and `/ja` for Japanese.
+- Manage reusable invitation links at `/dashboard/members`. Suspended
+  members cannot receive new assignments. Accounts referenced by Inbox
+  messages or mentions must retain their history and cannot be deleted.
 - Reusable invitation URLs, assignees, status/assignee comment history, cancelled
-  status, email hiding, email-free feedback/comment notifications, and PNG/JPEG
+  status, email hiding, email-free feedback/comment notifications, and PNG/JPEG/WebP
   plus MP4 attachments are retained. Upstream's status picker replaces the old
   closed-items checkbox; cancelled remains available alongside upstream statuses.
 - Upstream replaces the old widget message API with Agent conversations. Old
   widget clients receive its `410 upgrade_required` response and must reload.
   Historical MP4 HTML remains playable; the new editor uses its source-preserving
   mode for that HTML instead of discarding it.
-- Upstream adds Help, Inbox, MCP and their migrations/dependencies. No additional
-  unrelated package upgrade was requested or performed.
 - Upstream application scheduling configuration is included. Docker uses local
   Node timers, restores pending deliveries from PostgreSQL on startup, and runs
   recovery checks every five minutes. Cloudflare Workers and Vercel have their
   own cron/queue settings; these are unused by the Docker deployment and no
   external infrastructure is provisioned by this PR.
-- `.github/workflows` remains identical to the fork's base. Upstream's editor
-  and widget-framing CI steps were excluded; these tests run locally instead.
 
 ## Existing data and deployment
 
@@ -67,23 +64,10 @@ credentials, and no production access. Generating the Discord authorization URL
 and handling a cancelled callback do not prove real Discord login/token exchange;
 verify that flow separately with a test account after deployment approval.
 
-## Verification performed
+## Verification
 
-- OrbStack `linux/arm64` production Docker build; embedded runtime Node 22.23.4.
-- 63 offline editor, framing, widget, locale, MCP-output and media tests pass;
-  all three locale catalogs have matching keys.
-- Disposable PostgreSQL 17/pgvector: fork baseline → integrated migrations,
-  preserved sample data/account/invitation, and repeat migration all pass.
-- Real local app: health, Discord-only provider configuration, authorization URL
-  generation and cancelled callback, assignment/status audit comments, author-email
-  privacy, and MP4 upload/download pass with fake credentials.
-- Drizzle generation reports no schema changes after snapshot reconciliation.
-- Full `vue-tsc --build --noEmit` is not clean. Untouched upstream reproduces
-  existing strict type diagnostics (including store optional values, auth,
-  schema/custom types, password hashing and Nuxt route rules). Merge-specific
-  missing avatar helpers and post/assignee response mismatches were corrected;
-  unrelated upstream typing cleanup is outside this integration.
-
-Tests do not establish real Discord token exchange, external S3/email/AI/MCP
-integration, complete UI behavior, or production compatibility. The built
-application was executed on arm64; the deployment architecture remains unconfirmed.
+Use a disposable database for the integration tests. The Docker build,
+migration tests, Discord redirect and cancellation, invite links, assignment
+history, status changes, MP4 range requests, board filters, MCP and localized
+SEO checks were exercised locally. The production build does not run the
+separate Vue TypeScript check.

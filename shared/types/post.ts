@@ -80,6 +80,14 @@ export interface PostAssignee {
   image: string | null
 }
 
+export interface LocalizedFeedbackTranslation {
+  locale: string
+  sourceLocale: string | null
+  title?: string
+  excerpt?: string | null
+  content?: string
+}
+
 // List item (without content)
 export interface PostListItem {
   id: string
@@ -94,6 +102,7 @@ export interface PostListItem {
   hasVoted: boolean
   author: PostAuthor
   createdAt: string
+  translation?: LocalizedFeedbackTranslation | null
 }
 
 // Detail (includes content, excludes excerpt)
@@ -118,4 +127,5 @@ export interface PostDetail {
   createdAt: string
   updatedAt: string
   canonicalPost?: { slug: string; title: string }
+  translation?: LocalizedFeedbackTranslation | null
 }

@@ -13,7 +13,8 @@ export function usePermission(authorId: Ref<string | undefined> | ComputedRef<st
   const ctx = useOrgContext()
 
   const userId = computed(() => session.value?.user?.id)
-  const role = computed(() => ctx.value.role)
+  // A suspended member keeps a role but none of its capabilities.
+  const role = computed(() => ctx.value.suspended ? null : ctx.value.role)
   const isOrgOwner = computed(() => role.value === 'owner')
   const isOwner = computed(() => !!authorId.value && userId.value === authorId.value)
 
@@ -24,6 +25,10 @@ export function usePermission(authorId: Ref<string | undefined> | ComputedRef<st
       permissions: { feedlog: ['moderate'] } as Record<string, string[]>,
     }) === true
   })
+
+  const canAccessInbox = computed(() => !!role.value && authClient.organization.checkRolePermission({
+    role: role.value, permissions: { feedlog: ['inbox'] } as Record<string, string[]>,
+  }) === true)
 
   // Kept as an alias for callers that still read `isOrgManager`. Semantically
   // identical to `canModerate` — both ask "can this role moderate FeedLog
@@ -47,5 +52,5 @@ export function usePermission(authorId: Ref<string | undefined> | ComputedRef<st
 
   const showMenu = computed(() => canEdit.value || canDelete.value)
 
-  return { isOrgManager, isOrgOwner, isOwner, canModerate, canEdit, canDelete, showMenu }
+  return { isOrgManager, isOrgOwner, isOwner, canModerate, canAccessInbox, canEdit, canDelete, showMenu }
 }

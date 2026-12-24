@@ -7,7 +7,7 @@ const schema = z.object({ role: z.enum(['owner', 'manager', 'contributor']) })
 export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, schema.parse)
   const { session, orgId } = await requireOrgPermission(event, { invitation: ['create'] })
-  const callerRole = getOrgMemberRole(session, orgId)
+  const callerRole = await getOrgMemberRole(session, orgId)
   if (body.role === 'owner' && callerRole !== 'owner') {
     throw createError({ statusCode: 403, message: 'Only owners can invite owners' })
   }

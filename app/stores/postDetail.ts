@@ -1,6 +1,7 @@
 const MAX_CACHE_SIZE = 20
 
 export const usePostDetailStore = defineStore('postDetail', () => {
+  const { locale } = useI18n()
   // ---- State (plain objects for SSR serialization) ----
   const posts = ref<Record<string, PostDetail>>({})
   const commentsMap = ref<Record<string, CommentItem[]>>({})
@@ -60,10 +61,10 @@ export const usePostDetailStore = defineStore('postDetail', () => {
     while (order.length > MAX_CACHE_SIZE) {
       const evicted = order.shift()!
       const evictedPost = posts.value[evicted]
-      delete posts.value[evicted]
+      Reflect.deleteProperty(posts.value, evicted)
       if (evictedPost) {
-        delete commentsMap.value[evictedPost.id]
-        delete commentCursors.value[evictedPost.id]
+        Reflect.deleteProperty(commentsMap.value, evictedPost.id)
+        Reflect.deleteProperty(commentCursors.value, evictedPost.id)
       }
     }
   }
@@ -107,7 +108,9 @@ export const usePostDetailStore = defineStore('postDetail', () => {
     postLoadingMap.value[slug] = true
     const promise = (async () => {
       try {
-        const data = await useApiFetch<PostDetail>(`/api/posts/${slug}`)
+        const data = await useApiFetch<PostDetail>(`/api/posts/${slug}`, {
+          query: { locale: locale.value },
+        })
         posts.value[slug] = data
         touchCache(slug)
       } finally {
@@ -139,7 +142,7 @@ export const usePostDetailStore = defineStore('postDetail', () => {
     try {
       const data = await useApiFetch<{ data: CommentItem[]; pagination: { nextCursor: string | null } }>(
         `/api/posts/${p.id}/comments`,
-        { query: { sort, withChildren: 'true', limit: 10 } },
+        { query: { sort, withChildren: 'true', limit: 10, locale: locale.value } },
       )
       commentsMap.value[p.id] = data.data
       commentCursors.value[p.id] = data.pagination.nextCursor
@@ -158,7 +161,7 @@ export const usePostDetailStore = defineStore('postDetail', () => {
     try {
       const data = await useApiFetch<{ data: CommentItem[]; pagination: { nextCursor: string | null } }>(
         `/api/posts/${p.id}/comments`,
-        { query: { sort, withChildren: 'true', limit: 10, cursor } },
+        { query: { sort, withChildren: 'true', limit: 10, cursor, locale: locale.value } },
       )
       const existing = commentsMap.value[p.id] ?? []
       commentsMap.value[p.id] = [...existing, ...data.data]
@@ -176,7 +179,8 @@ export const usePostDetailStore = defineStore('postDetail', () => {
     const parent = list.find(c => c.id === parentId)
     if (!parent?.children?.length) return
 
-    const lastChild = parent.children[parent.children.length - 1]
+    const lastChild = parent.children.at(-1)
+    if (!lastChild) return
     const cursor = btoa(JSON.stringify({
       s: new Date(lastChild.createdAt).toISOString(),
       id: lastChild.id,
@@ -184,7 +188,7 @@ export const usePostDetailStore = defineStore('postDetail', () => {
 
     const data = await useApiFetch<{ data: CommentItem[]; pagination: { nextCursor: string | null } }>(
       `/api/posts/${p.id}/comments`,
-      { query: { parentId, limit: 10, cursor } },
+      { query: { parentId, limit: 10, cursor, locale: locale.value } },
     )
     parent.children.push(...data.data)
   }
@@ -281,7 +285,7 @@ export const usePostDetailStore = defineStore('postDetail', () => {
 
     const topIdx = list.findIndex(c => c.id === commentId)
     if (topIdx !== -1) {
-      const removed = list[topIdx]
+      const removed = list[topIdx]!
       const removedCount = 1 + (removed.replyCount ?? 0)
       list.splice(topIdx, 1)
       p.commentCount -= removedCount
@@ -345,7 +349,7 @@ export const usePostDetailStore = defineStore('postDetail', () => {
     const p = posts.value[slug]
     if (!p) return
     const endpoint = isAdmin ? `/api/admin/posts/${p.id}` : `/api/posts/${p.id}`
-    const res = await useApiFetch<any>(endpoint, { method: 'PATCH', body: data })
+    const res = await useApiFetch<Partial<PostDetail>>(endpoint, { method: 'PATCH', body: data })
     if (res.title) p.title = res.title
     if (res.content !== undefined) p.content = res.content
     if (res.status) p.status = res.status
@@ -359,9 +363,9 @@ export const usePostDetailStore = defineStore('postDetail', () => {
     const p = posts.value[slug]
     if (!p) return
     await useApiFetch(`/api/admin/posts/${p.id}`, { method: 'DELETE' })
-    delete posts.value[slug]
-    delete commentsMap.value[p.id]
-    delete commentCursors.value[p.id]
+    Reflect.deleteProperty(posts.value, slug)
+    Reflect.deleteProperty(commentsMap.value, p.id)
+    Reflect.deleteProperty(commentCursors.value, p.id)
   }
 
   // ---- Private helpers ----
@@ -381,23 +385,8 @@ export const usePostDetailStore = defineStore('postDetail', () => {
   }
 
   function updateCommentInList(slug: string, commentId: string, updated: Partial<CommentItem>) {
-    const postId = posts.value[slug]?.id
-    if (!postId) return
-    const list = commentsMap.value[postId] ?? []
-    for (let i = 0; i < list.length; i++) {
-      if (list[i].id === commentId) {
-        list[i] = { ...list[i], ...updated }
-        return
-      }
-      if (list[i].children) {
-        for (let j = 0; j < list[i].children!.length; j++) {
-          if (list[i].children![j].id === commentId) {
-            list[i].children![j] = { ...list[i].children![j], ...updated }
-            return
-          }
-        }
-      }
-    }
+    const target = findComment(slug, commentId)
+    if (target) Object.assign(target, updated)
   }
 
   return {

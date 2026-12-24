@@ -28,7 +28,7 @@ test('MCP: OAuth, multi-organization access and all business tools', { skip: !ta
   const inaccessibleOrg = prefix + '-inaccessible'
   const userIds: string[] = []
   const clientIds: string[] = []
-  const contentIds = { feedback: [] as string[], boards: [] as string[], articles: [] as string[], collections: [] as string[], changelogs: [] as string[] }
+  const contentIds = { feedback: [] as string[], boards: [] as string[], articles: [] as string[], collections: [] as string[], changelogs: [] as string[], conversations: [] as string[] }
   const seen = new Set<string>()
   let cookie = ''
   let userId = ''
@@ -171,9 +171,9 @@ test('MCP: OAuth, multi-organization access and all business tools', { skip: !ta
     assert.ok(claims.exp! - claims.iat! <= 900)
     sdk = await connect(tokens.access_token)
     const tools = (await sdk.listTools()).tools
-    assert.equal(tools.length, 36)
+    assert.equal(tools.length, 47)
     const legacy = await connect(tokens.access_token, '2025-06-18')
-    assert.equal((await legacy.listTools()).tools.length, 36)
+    assert.equal((await legacy.listTools()).tools.length, 47)
     await legacy.close()
     await t.test('authorized organizations, complete compact list and membership isolation', async () => {
       assert.deepEqual((await call('list_organizations')).organizations.map((x: { id: string }) => x.id).sort(), [org, otherOrg].sort())
@@ -185,6 +185,7 @@ test('MCP: OAuth, multi-organization access and all business tools', { skip: !ta
       assert.equal(listing.items[0].organizationIds, undefined)
       assert.equal(listing.items[0].lastUsedAt, null)
     })
+    const initialCounts = await ok(await request('/api/boards', undefined, { cookie }))
     let first = '', second = '', third = '', boardId = ''
     await t.test('boards, feedback CRUD, microsecond cursor and cross-organization validation', async () => {
       boardId = (await call('create_board', { name: prefix + ' Board', description: 'Integration board' })).id
@@ -219,7 +220,7 @@ test('MCP: OAuth, multi-organization access and all business tools', { skip: !ta
       const webDetail = await ok(await request('/api/posts/' + detail.slug, undefined, { cookie }))
       assert.equal(webDetail.content, detail.content)
       assert.equal(webDetail.status, detail.status)
-      assert.deepEqual(Object.keys(webDetail).sort(), ['id', 'sourceConversationId', 'sourceConversationTitle', 'slug', 'title', 'content', 'status', 'boardId', 'voteCount', 'commentCount', 'mergedTo', 'mergedCount', 'hasVoted', 'subscribed', 'author', 'createdAt', 'updatedAt'].sort())
+      assert.deepEqual(Object.keys(webDetail).sort(), ['id', 'assignee', 'assigneeId', 'sourceConversationId', 'sourceConversationTitle', 'slug', 'title', 'content', 'status', 'boardId', 'voteCount', 'commentCount', 'mergedTo', 'mergedCount', 'hasVoted', 'subscribed', 'author', 'createdAt', 'updatedAt'].sort())
       const publicPage = await ok(await request('/api/posts?pageSize=1', undefined, { cookie }))
       assert.equal(publicPage.data[0].id, first)
       assert.ok(publicPage.pagination.nextCursor)
@@ -239,14 +240,16 @@ test('MCP: OAuth, multi-organization access and all business tools', { skip: !ta
       const reply = await call('create_feedback_comment', { feedback_id: first, content: 'A nested reply.', parent_id: parent.id })
       await call('update_feedback_comment', { comment_id: parent.id, content: 'Updated public reply.' })
       const comments = await call('list_feedback_comments', { feedback_id: first })
-      assert.equal(comments.items.length, 2)
+      assert.equal(comments.items.length, 3)
+      const audit = comments.items.find(item => item.type === 'statusChange')
+      assert.ok(audit)
       await pool.query('UPDATE "user" SET image=$1 WHERE id=$2', ['/api/files/avatar.png', userId])
       const latest = await call('get_feedback', { feedback_id: first })
       const latestComments = latest.comments as { id: string; author: { image: string } }[]
-      assert.deepEqual(latestComments.map(item => item.id), [reply.id, parent.id])
+      assert.deepEqual(latestComments.map(item => item.id), [reply.id, parent.id, audit.id])
       assert.ok(latestComments[0]!.author.image.startsWith('http://'))
       const ascending = await call('list_feedback_comments', { feedback_id: first, sort: 'created_asc' })
-      assert.deepEqual(ascending.items.map(item => item.id), [parent.id, reply.id])
+      assert.deepEqual(ascending.items.map(item => item.id), [audit.id, parent.id, reply.id])
       await pool.query('UPDATE "user" SET image=NULL WHERE id=$1', [userId])
       assert.equal((comments.items[0] as Record<string, unknown>).feedback_id, first)
       assert.equal((comments.items[0] as Record<string, unknown>).post_id, undefined)
@@ -267,7 +270,7 @@ test('MCP: OAuth, multi-organization access and all business tools', { skip: !ta
       ])
       assert.ok([200, 404].includes(racingLike.status))
       assert.equal((await pool.query('SELECT * FROM comment_like WHERE comment_id=$1', [parent.id])).rowCount, 0)
-      assert.equal((await call('get_feedback', { feedback_id: first })).comment_count, 0)
+      assert.equal((await call('get_feedback', { feedback_id: first })).comment_count, 1)
     })
     await t.test('merge, reparent and nested unmerge keep vote and comment counts correct', async () => {
       const votes = await Promise.all([1, 2].map(() => request('/api/posts/' + first + '/vote', {}, { cookie, origin })))
@@ -277,12 +280,12 @@ test('MCP: OAuth, multi-organization access and all business tools', { skip: !ta
       assert.equal((await call('get_feedback', { feedback_id: first })).vote_count, 2)
       await call('merge_feedback', { source_feedback_id: second, target_feedback_id: third })
       assert.equal((await call('get_feedback', { feedback_id: first })).vote_count, 1)
-      assert.equal((await call('get_feedback', { feedback_id: first })).comment_count, 0)
+      assert.equal((await call('get_feedback', { feedback_id: first })).comment_count, 1)
       await call('merge_feedback', { source_feedback_id: third, target_feedback_id: first })
       const boardCounts = await ok(await request('/api/boards', undefined, { cookie }))
       assert.equal(boardCounts.data.find((item: { id: string }) => item.id === boardId).postCount, 1)
-      assert.equal(boardCounts.totalPostCount, 1)
-      const roadmap = await ok(await request('/api/roadmap', undefined, { cookie }))
+      assert.equal(boardCounts.totalPostCount, initialCounts.totalPostCount + 1)
+      const roadmap = await ok(await request('/api/roadmap?boardId=' + boardId, undefined, { cookie }))
       assert.equal(roadmap.planned.total, 1)
       await call('unmerge_feedback', { feedback_id: second })
       assert.equal((await call('get_feedback', { feedback_id: first })).vote_count, 2)
@@ -412,9 +415,9 @@ test('MCP: OAuth, multi-organization access and all business tools', { skip: !ta
       assert.equal('source_conversation_id' in detail, false)
       const comment = await ok(await web('/api/posts/' + feedback.id + '/comments', { content: 'Web reply.' }), 201)
       await ok(await web('/api/comments/' + comment.id, { content: 'Edited reply.' }, 'PATCH'))
-      assert.equal((await call('list_feedback_comments', { feedback_id: feedback.id })).items[0]!.content, 'Edited reply.')
+      assert.equal((await call('list_feedback_comments', { feedback_id: feedback.id })).items.find(item => item.id === comment.id)?.content, 'Edited reply.')
       await ok(await web('/api/comments/' + comment.id, undefined, 'DELETE'), 204)
-      assert.equal((await call('get_feedback', { feedback_id: feedback.id })).comment_count, 0)
+      assert.equal((await call('get_feedback', { feedback_id: feedback.id })).comment_count, 1)
       await web('/api/admin/boards/' + board.id, undefined, 'DELETE').then(response => assert.equal(response.status, 204))
       assert.equal((await call('get_feedback', { feedback_id: feedback.id })).board_id, null)
       assert.ok((await call('list_feedback', { board_id: null })).items.some(item => item.id === feedback.id))
@@ -472,6 +475,123 @@ test('MCP: OAuth, multi-organization access and all business tools', { skip: !ta
       await call('get_changelog', { changelog_id: release.id }, 'NOT_FOUND')
       await pool.query('UPDATE member SET role=$1 WHERE user_id=$2 AND organization_id=$3', ['owner', userId, org])
     })
+    await t.test('inbox conversations, timeline pagination, replies, internal notes, mentions and role rules', async () => {
+      const customer = { userId: uuidv7() }
+      userIds.push(customer.userId)
+      await pool.query('INSERT INTO "user"(id,name,email) VALUES ($1,$2,$3)', [customer.userId, prefix + '-customer', prefix + '-customer@example.invalid'])
+      const conversationId = uuidv7()
+      const foreignConversationId = uuidv7()
+      contentIds.conversations.push(conversationId, foreignConversationId)
+      await pool.query(
+        'INSERT INTO conversation(id,org_id,user_id,status,priority,title,preview_text,last_seq) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+        [conversationId, org, customer.userId, 'ai_handling', 0, prefix + ' Billing issue', 'Need help with invoice', 1],
+      )
+      await pool.query(
+        'INSERT INTO conversation_item(id,conversation_id,seq,author_type,author_user_id,content) VALUES($1,$2,$3,$4,$5,$6)',
+        [uuidv7(), conversationId, 1, 'customer', customer.userId, JSON.stringify({ parts: [{ type: 'text', text: 'Need help with invoice ' + prefix }] })],
+      )
+      await pool.query(
+        'INSERT INTO conversation(id,org_id,user_id,status,priority,title,preview_text,last_seq) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+        [foreignConversationId, otherOrg, customer.userId, 'open', 0, prefix + ' Foreign conversation', 'Other org message', 1],
+      )
+      await pool.query(
+        'INSERT INTO conversation_item(id,conversation_id,seq,author_type,author_user_id,content) VALUES($1,$2,$3,$4,$5,$6)',
+        [uuidv7(), foreignConversationId, 1, 'customer', customer.userId, JSON.stringify({ parts: [{ type: 'text', text: 'Other org message' }] })],
+      )
+      const linkedFeedback = await call('create_feedback', { title: prefix + ' Linked feedback', content: 'Linked from inbox conversation.' })
+      contentIds.feedback.push(linkedFeedback.id)
+      await pool.query('UPDATE post SET source_conversation_id=$1 WHERE id=$2', [conversationId, linkedFeedback.id])
+
+      const membersPage1 = await call('list_inbox_members', { limit: 1 })
+      assert.equal(membersPage1.items.length, 1)
+      assert.ok(membersPage1.next_cursor)
+      const membersPage2 = await call('list_inbox_members', { limit: 10, cursor: membersPage1.next_cursor })
+      const allMemberIds = [...membersPage1.items, ...membersPage2.items].map(item => item.id)
+      assert.ok(allMemberIds.includes(userId) && allMemberIds.includes(other.userId))
+      await call('list_inbox_members', { cursor: 'invalid-cursor' }, 'INVALID_CURSOR')
+
+      await call('get_inbox_conversation', { organization_id: otherOrg, conversation_id: conversationId }, 'NOT_FOUND')
+      await call('list_inbox_messages', { organization_id: otherOrg, conversation_id: conversationId }, 'NOT_FOUND')
+      await call('assign_inbox_conversation', { conversation_id: conversationId, assignee_id: userId }, 'INVALID_ARGUMENT')
+
+      const takenOver = await call('takeover_inbox_conversation', { conversation_id: conversationId, expected_last_seq: 1 })
+      assert.equal(takenOver.status, 'open')
+      assert.equal((takenOver.assignee as { id: string }).id, userId)
+
+      const prioritized = await call('update_inbox_conversation_priority', { conversation_id: conversationId, priority: 'high' })
+      assert.equal(prioritized.priority, 'high')
+      await call('update_inbox_conversation_priority', { conversation_id: conversationId, priority: 'high' }, 'INVALID_ARGUMENT')
+
+      await call('create_inbox_note', { conversation_id: conversationId, content: 'Invalid mention', mention_user_ids: [customer.userId] }, 'INVALID_ARGUMENT')
+      const note = await call('create_inbox_note', { conversation_id: conversationId, content: 'Please review invoice history.', mention_user_ids: [other.userId] })
+      assert.equal(note.author_type, 'internal_note')
+
+      await ok(await request('/api/admin/inbox/conversations/' + conversationId + '/notes', {
+        requestId: uuidv7(), text: 'Escalating back to owner.', mentionUserIds: [userId],
+      }, { cookie: other.cookie, origin }), 201)
+      const mentions = await call('list_inbox_mentions', { unread_only: true })
+      assert.equal(mentions.items.length, 1)
+      assert.equal((mentions.items[0]!.conversation as { id: string }).id, conversationId)
+
+      await call('create_inbox_reply', { conversation_id: conversationId, content: 'Stale reply', expected_last_seq: 1 }, 'INVALID_ARGUMENT')
+      const reply = await call('create_inbox_reply', { conversation_id: conversationId, content: 'We updated your invoice.', notify_by_email: false })
+      assert.equal(reply.author_type, 'staff')
+      assert.equal(reply.conversation_status, 'pending')
+
+      const detail = await call('get_inbox_conversation', { conversation_id: conversationId })
+      assert.equal(detail.status, 'pending')
+      assert.equal((detail.customer as { email: string }).email, prefix + '-customer@example.invalid')
+      assert.equal((detail.source_feedback as { id: string; url: string }[])[0]!.id, linkedFeedback.id)
+      assert.ok((detail.source_feedback as { url: string }[])[0]!.url.includes('/p/'))
+      assert.equal((detail.messages as unknown[]).length, 5)
+      assert.ok(detail.next_message_cursor)
+      assert.equal((await call('list_inbox_mentions', { unread_only: true })).items.length, 1, 'Read-only detail tool must not clear unread mentions')
+
+      await call('list_inbox_messages', { conversation_id: conversationId, sort: 'created_asc', cursor: detail.next_message_cursor }, 'INVALID_CURSOR')
+      const olderMessages = await call('list_inbox_messages', { conversation_id: conversationId, sort: 'created_desc', cursor: detail.next_message_cursor })
+      assert.ok(olderMessages.items.length >= 1)
+      const fullSeqs: number[] = []
+      let msgCursor: string | null = null
+      do {
+        const page = await call('list_inbox_messages', { conversation_id: conversationId, sort: 'created_asc', limit: 2, ...(msgCursor ? { cursor: msgCursor } : {}) })
+        fullSeqs.push(...page.items.map(item => Number(item.seq)))
+        msgCursor = page.next_cursor
+      } while (msgCursor)
+      assert.deepEqual(fullSeqs, [...fullSeqs].sort((a, b) => a - b))
+      assert.equal(fullSeqs.length, 6)
+
+      await call('update_inbox_conversation_status', { conversation_id: conversationId, status: 'snoozed' }, 'INVALID_ARGUMENT')
+      await call('update_inbox_conversation_status', { conversation_id: conversationId, status: 'snoozed', wake_at: '2020-01-01T00:00:00Z' }, 'INVALID_ARGUMENT')
+      const wakeAt = new Date(Date.now() + 2 * 3600_000).toISOString()
+      const snoozed = await call('update_inbox_conversation_status', { conversation_id: conversationId, status: 'snoozed', wake_at: wakeAt })
+      assert.equal(snoozed.status, 'snoozed')
+      await call('update_inbox_conversation_status', { conversation_id: conversationId, status: 'open', wake_at: wakeAt }, 'INVALID_ARGUMENT')
+      const resumed = await call('update_inbox_conversation_status', { conversation_id: conversationId, status: 'open' })
+      assert.equal(resumed.status, 'open')
+
+      const assignedToOther = await call('assign_inbox_conversation', { conversation_id: conversationId, assignee_id: other.userId })
+      assert.equal((assignedToOther.assignee as { id: string }).id, other.userId)
+      await pool.query('UPDATE member SET role=$1 WHERE user_id=$2 AND organization_id=$3', ['contributor', userId, org])
+      await call('takeover_inbox_conversation', { conversation_id: conversationId, from_assignee: true }, 'FORBIDDEN')
+      await call('assign_inbox_conversation', { conversation_id: conversationId, assignee_id: userId }, 'INVALID_ARGUMENT')
+      await pool.query('UPDATE member SET role=$1 WHERE user_id=$2 AND organization_id=$3', ['owner', userId, org])
+      const reclaimed = await call('takeover_inbox_conversation', { conversation_id: conversationId, from_assignee: true })
+      assert.equal((reclaimed.assignee as { id: string }).id, userId)
+      const unassignedConv = await call('assign_inbox_conversation', { conversation_id: conversationId, assignee_id: null })
+      assert.equal(unassignedConv.assignee, null)
+
+      await call('list_inbox_conversations', { queue: 'mine', assignee_id: userId }, 'INVALID_ARGUMENT')
+      const listedInbox = await call('list_inbox_conversations', { queue: 'all', status: 'open', assignee_id: null, priority: 'high', query: prefix, limit: 1 })
+      assert.equal(listedInbox.items[0]!.id, conversationId)
+      await call('list_inbox_conversations', { query: 'different', cursor: Buffer.from('invalid').toString('base64url') }, 'INVALID_CURSOR')
+
+      const closed = await call('update_inbox_conversation_status', { conversation_id: conversationId, status: 'closed' })
+      assert.equal(closed.status, 'closed')
+      await call('create_inbox_reply', { conversation_id: conversationId, content: 'Closed reply' }, 'INVALID_ARGUMENT')
+      await call('create_inbox_note', { conversation_id: conversationId, content: 'Closed note' }, 'INVALID_ARGUMENT')
+      const webInboxDetail = await ok(await request('/api/admin/inbox/conversations/' + conversationId, undefined, { cookie }))
+      assert.equal(webInboxDetail.conversation.status, 'closed')
+    })
     await t.test('live role changes and consent audit records', async () => {
       await pool.query('UPDATE member SET role=$1 WHERE user_id=$2 AND organization_id=$3', ['contributor', userId, org])
       await call('update_feedback', { feedback_id: first, title: prefix + ' Author edit' })
@@ -489,7 +609,7 @@ test('MCP: OAuth, multi-organization access and all business tools', { skip: !ta
       assert.ok(audit.rows.some(row => row.operation === 'create_board' && row.status === 'failure'))
       const listing = await ok(await request('/api/mcp/connections', undefined, { cookie }))
       assert.ok(listing.items.find((x: { id: string }) => x.id === consentId).lastUsedAt)
-      assert.equal(seen.size, 36, 'Exercise every tool')
+      assert.equal(seen.size, 47, 'Exercise every tool')
     })
     await t.test('a failed success audit preserves the committed business write and response', async () => {
       await pool.query("ALTER TABLE mcp_audit_log ADD CONSTRAINT mcp_test_rollback CHECK (operation <> 'create_board' OR status <> 'success') NOT VALID")
@@ -636,13 +756,16 @@ test('MCP: OAuth, multi-organization access and all business tools', { skip: !ta
       assert.equal((await request('/api/mcp/connections', undefined, { cookie: guestCookie })).status, 403)
     })
     await t.test('deleting an account cleans grants and retains attributed audit history', async () => {
-      const issued = await ok(await exchange(registered.client_id, await consent(await begin(registered.client_id, other.cookie), [org], true, other.cookie)))
+      const removable = await signup(prefix + '-removable')
+      await pool.query('INSERT INTO member(id,organization_id,user_id,role) VALUES($1,$2,$3,$4)', [uuidv7(), org, removable.userId, 'contributor'])
+      const issued = await ok(await exchange(registered.client_id, await consent(await begin(registered.client_id, removable.cookie), [org], true, removable.cookie)))
       const removed = decodeJwt(issued.access_token).mcp_consent_id as string
       await pool.query('UPDATE "user" SET role=$1 WHERE id=$2', ['admin', userId])
       const login = await request('/api/auth/sign-in/email', { email: prefix + '-owner@example.invalid', password }, { origin })
       await ok(login)
       cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
-      await ok(await request('/api/auth/admin/remove-user', { userId: other.userId }, { cookie, origin }))
+      assert.equal((await request('/api/auth/admin/remove-user', { userId: other.userId }, { cookie, origin })).status, 409)
+      await ok(await request('/api/auth/admin/remove-user', { userId: removable.userId }, { cookie, origin }))
       assert.equal((await pool.query('SELECT * FROM mcp_consent_organization WHERE consent_id=$1', [removed])).rowCount, 0)
       assert.equal((await request('/api/mcp', {}, { authorization: 'Bearer ' + issued.access_token })).status, 401)
       const audit = await pool.query("SELECT actor_user_id FROM mcp_audit_log WHERE consent_id=$1 AND operation='authorization.revoke'", [removed])
@@ -658,6 +781,14 @@ test('MCP: OAuth, multi-organization access and all business tools', { skip: !ta
       await pool.query('DELETE FROM comment_like WHERE comment_id IN (SELECT id FROM comment WHERE post_id=$1)', [id])
       for (const table of ['comment', 'vote', 'post_subscription', 'post_unread']) await pool.query('DELETE FROM ' + table + ' WHERE post_id=$1', [id])
       await pool.query('DELETE FROM post WHERE id=$1', [id])
+    }
+    if (contentIds.conversations.length) {
+      await pool.query('DELETE FROM scheduled_task WHERE ref_id = ANY($1::uuid[])', [contentIds.conversations])
+      await pool.query('DELETE FROM inbox_mention WHERE conversation_id = ANY($1::uuid[])', [contentIds.conversations])
+      await pool.query('UPDATE conversation_item SET agent_run_id=NULL WHERE conversation_id = ANY($1::uuid[])', [contentIds.conversations])
+      await pool.query('DELETE FROM agent_run WHERE conversation_id = ANY($1::uuid[])', [contentIds.conversations])
+      await pool.query('DELETE FROM conversation_item WHERE conversation_id = ANY($1::uuid[])', [contentIds.conversations])
+      await pool.query('DELETE FROM conversation WHERE id = ANY($1::uuid[])', [contentIds.conversations])
     }
     await pool.query('DELETE FROM changelog_reaction WHERE changelog_id = ANY($1::uuid[])', [contentIds.changelogs])
     for (const [table, ids] of [['changelog', contentIds.changelogs], ['help_article', contentIds.articles], ['help_collection', contentIds.collections], ['board', contentIds.boards]] as const) await pool.query('DELETE FROM ' + table + ' WHERE id = ANY($1::uuid[])', [ids])
