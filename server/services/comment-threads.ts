@@ -387,6 +387,7 @@ function formatComment(r: CommentRow, adminIds: Set<string>) {
     author: { id: r.authorId, name: r.authorName, image: r.authorImage, isAnonymous: !!r.authorIsAnonymous, isAdmin: adminIds.has(r.authorId) },
     content: r.content,
     type: r.type ?? 'comment',
+    metadata: r.type === 'assigneeChange' || r.type === 'statusChange' ? r.metadata : undefined,
     editedAt: r.editedAt,
     createdAt: r.createdAt,
   }
