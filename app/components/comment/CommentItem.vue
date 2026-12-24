@@ -78,8 +78,10 @@ const auditLogText = computed(() => {
     })
   }
 
-  const from = props.comment.metadata?.fromAssigneeName ?? t('post.detail.none')
-  const to = props.comment.metadata?.toAssigneeName ?? t('post.detail.none')
+  const { fromAssigneeName, toAssigneeName } = props.comment.metadata ?? {}
+  if (!fromAssigneeName && !toAssigneeName) return props.comment.content
+  const from = fromAssigneeName || t('post.detail.none')
+  const to = toAssigneeName || t('post.detail.none')
   return t('post.comment.assigneeChanged', { from, to })
 })
 
