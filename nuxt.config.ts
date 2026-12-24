@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { HELP_COLLECTION_ICONS } from './shared/constants/help'
+import { SUPPORTED_LOCALES } from './shared/constants/locales'
 
 const resolver = createResolver(import.meta.url)
 const require = createRequire(import.meta.url)
@@ -86,7 +87,6 @@ export default defineNuxtConfig({
     '@nuxt/eslint',
     '@nuxt/fonts',
     '@nuxt/icon',
-    '@nuxt/image',
     '@nuxtjs/i18n',
     '@nuxtjs/seo',
     '@pinia/nuxt',
@@ -122,18 +122,17 @@ export default defineNuxtConfig({
   },
   i18n: {
     strategy: 'prefix_except_default',
-    defaultLocale: 'ja',
+    defaultLocale: 'en',
     vueI18n: 'i18n.config.ts',
-    detectBrowserLanguage: {
-      useCookie: true,
-      cookieKey: 'feedlog_locale',
-      redirectOn: 'root',
-    },
-    locales: [
-      { code: 'ja', language: 'ja-JP', name: '日本語', file: 'ja.json' },
-      { code: 'en', language: 'en-US', name: 'English', file: 'en.json' },
-      { code: 'zh', language: 'zh-CN', name: '中文', file: 'zh.json' },
-    ],
+    // Org-aware root/portal locale redirection is handled by server/middleware/portal-locale.ts
+    // so disabled org locales never bounce into a `/` <-> `/<locale>` 302 loop.
+    detectBrowserLanguage: false,
+    locales: SUPPORTED_LOCALES.map(loc => ({
+      code: loc.code,
+      language: loc.language,
+      name: loc.name,
+      file: `${loc.code}.json`,
+    })),
   },
   hub: {
     blob: true,
@@ -148,17 +147,11 @@ export default defineNuxtConfig({
   // it is worth caching — but briefly: a deploy rotates the asset hashes the
   // shell points at, and a stale one asks for chunks the new image never built.
   routeRules: {
-    // Functional pages are excluded from discovery and carry a noindex response.
-    // Nuxt SEO applies these rules to configured locale prefixes as well.
-    '/dashboard/**': { sitemap: false, robots: false },
-    '/auth/**': { sitemap: false, robots: false },
-    '/invite': { sitemap: false, robots: false },
-    '/reset-password': { sitemap: false, robots: false },
-    '/verified': { sitemap: false, robots: false },
-    '/mcp/**': { sitemap: false, robots: false },
-    '/sso/**': { sitemap: false, robots: false },
-    '/setup': { sitemap: false, robots: false },
-    '/widget/**': { sitemap: false, robots: false },
+    // Explicit prefixes also cover regional tags such as zh-TW on redirects.
+    ...Object.fromEntries(['', ...SUPPORTED_LOCALES.map(loc => '/' + loc.code)].flatMap(prefix =>
+      ['/dashboard/**', '/auth/**', '/invite', '/reset-password', '/verified', '/mcp/**', '/sso/**', '/setup', '/widget/**']
+        .map(path => [prefix + path, { sitemap: false, robots: false, headers: { 'x-robots-tag': 'noindex, nofollow' } }]),
+    )),
     '/widget/embed': {
       ssr: false,
       headers: { 'cache-control': 'public, max-age=300, stale-while-revalidate=600' },
@@ -185,6 +178,24 @@ export default defineNuxtConfig({
       },
       // Collection icons come from stored values and are assembled at runtime.
       icons: HELP_COLLECTION_ICONS.map(icon => `lucide:${icon}`),
+    },
+  },
+
+  // The server runs without --enable-source-maps and nothing else reads these
+  // maps, yet generating them pushes the Docker build past its 2 GiB heap limit.
+  $production: {
+    sourcemap: { server: false },
+  },
+
+  hooks: {
+    // Vite 8's manifest makes the renderer prefetch every lazy chunk, which adds
+    // about 200 KB to the widget frame and delays its first paint. Lazy chunks
+    // still load on demand.
+    'build:manifest'(manifest) {
+      for (const entry of Object.values(manifest)) {
+        entry.prefetch = false
+        entry.dynamicImports = []
+      }
     },
   },
 
@@ -219,6 +230,7 @@ export default defineNuxtConfig({
     alias: process.env.NITRO_PRESET?.startsWith('cloudflare')
       ? {
           'pg-native': resolver.resolve('./server/lib/agent/pg-native-unavailable.cjs'),
+          'debug': resolver.resolve('./server/lib/debug-unavailable.cjs'),
           '@vercel/queue': resolver.resolve('./server/lib/inbox/vercel-queue-unavailable.ts'),
         }
       : {},

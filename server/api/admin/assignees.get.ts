@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import { member, user } from '#layers/feedlog/server/db/schemas'
 
 // GET /api/admin/assignees — dashboard-capable members eligible for assignment.
@@ -16,6 +16,7 @@ export default defineEventHandler(async (event) => {
     .innerJoin(user, eq(member.userId, user.id))
     .where(and(
       eq(member.organizationId, orgId),
+      isNull(member.suspendedAt),
       inArray(member.role, ['contributor', 'manager', 'owner']),
     ))
     .orderBy(asc(user.name), asc(user.id))

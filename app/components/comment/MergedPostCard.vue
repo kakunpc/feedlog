@@ -30,7 +30,7 @@ const hasMoreSub = computed(() => {
 const loadingMore = ref(false)
 
 // Extra sub-comments loaded via pagination (for first-level merged post)
-const extraSubComments = ref<Record<string, { data: any[]; cursor: string | null }>>({})
+const extraSubComments = ref<Record<string, { data: CommentItem[]; cursor: string | null }>>({})
 
 async function loadMoreSubComments() {
   const postId = mp.value?.post.id
@@ -42,7 +42,7 @@ async function loadMoreSubComments() {
 
   loadingMore.value = true
   try {
-    const res = await useApiFetch<{ data: any[]; pagination: { nextCursor: string | null } }>(
+    const res = await useApiFetch<{ data: CommentItem[]; pagination: { nextCursor: string | null } }>(
       `/api/posts/${postId}/comments`,
       { params: { sort: 'oldest', limit: 5, withChildren: 'false', cursor } },
     )
@@ -57,7 +57,7 @@ async function loadMoreSubComments() {
 }
 
 // Track lazily-loaded comments for second-level merged posts (keyed by post id)
-const level2Comments = ref<Record<string, { data: any[]; loading: boolean; cursor: string | null }>>({})
+const level2Comments = ref<Record<string, { data: CommentItem[]; loading: boolean; cursor: string | null }>>({})
 
 const { authorName } = useAuthorDisplay()
 
@@ -73,7 +73,7 @@ async function loadLevel2Comments(postId: string) {
 
   level2Comments.value[postId] = { data: state?.data ?? [], loading: true, cursor: state?.cursor ?? null }
   try {
-    const res = await useApiFetch<{ data: any[]; pagination: { nextCursor: string | null } }>(
+    const res = await useApiFetch<{ data: CommentItem[]; pagination: { nextCursor: string | null } }>(
       `/api/posts/${postId}/comments`,
       { params: { sort: 'oldest', limit: 5, withChildren: 'false', ...(cursor ? { cursor } : {}) } },
     )
@@ -84,7 +84,8 @@ async function loadLevel2Comments(postId: string) {
       cursor: res.pagination.nextCursor,
     }
   } catch {
-    level2Comments.value[postId] = { ...level2Comments.value[postId], loading: false }
+    const current = level2Comments.value[postId]
+    level2Comments.value[postId] = { data: current?.data ?? [], loading: false, cursor: current?.cursor ?? null }
   }
 }
 </script>
@@ -174,7 +175,7 @@ async function loadLevel2Comments(postId: string) {
 
             <!-- Lazily loaded comments for this second-level post -->
             <div v-if="level2Comments[sc.mergedPost.post.id]?.data?.length" class="mt-3 space-y-3">
-              <div v-for="l2c in level2Comments[sc.mergedPost.post.id].data" :key="l2c.id" class="flex gap-3">
+              <div v-for="l2c in level2Comments[sc.mergedPost.post.id]?.data" :key="l2c.id" class="flex gap-3">
                 <div class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center shadow-sm">
                   <UserAvatar :author="l2c.author" :size="8" />
                 </div>
@@ -190,7 +191,7 @@ async function loadLevel2Comments(postId: string) {
 
             <!-- Load comments button -->
             <button
-              v-if="sc.mergedPost.post.commentCount > 0 && (!level2Comments[sc.mergedPost.post.id] || level2Comments[sc.mergedPost.post.id].loading || level2Comments[sc.mergedPost.post.id].cursor !== null)"
+              v-if="(sc.mergedPost.post.commentCount ?? 0) > 0 && (!level2Comments[sc.mergedPost.post.id] || level2Comments[sc.mergedPost.post.id]?.loading || level2Comments[sc.mergedPost.post.id]?.cursor !== null)"
               class="text-xs font-bold text-muted-foreground hover:text-primary transition-colors mt-2 inline-flex items-center gap-1.5"
               :disabled="level2Comments[sc.mergedPost.post.id]?.loading"
               @click="loadLevel2Comments(sc.mergedPost.post.id)"

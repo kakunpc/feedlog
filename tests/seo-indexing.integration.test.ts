@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALE_CODES, DEFAULT_LOCALE } from '../shared/constants/locales'
 import assert from 'node:assert/strict'
 import { request as httpRequest } from 'node:http'
 import { test } from 'node:test'
@@ -11,7 +12,7 @@ test('SEO: sitemap and response indexing policies', { skip: !target, timeout: 60
 
   async function request(path: string) {
     return new Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: string }>((resolve, reject) => {
-      const req = httpRequest(new URL(path, origin), { headers: tenant ? { host: tenant } : {}, timeout: 10_000 }, response => {
+      const req = httpRequest(new URL(path, origin), { headers: { 'accept-language': 'en', ...(tenant ? { host: tenant } : {}) }, timeout: 10_000 }, response => {
         const chunks: Buffer[] = []
         response.on('data', chunk => chunks.push(chunk))
         response.on('end', () => resolve({ status: response.statusCode!, headers: response.headers, body: Buffer.concat(chunks).toString() }))
@@ -27,29 +28,29 @@ test('SEO: sitemap and response indexing policies', { skip: !target, timeout: 60
   const publicPages = ['/', '/roadmap', '/changelog', '/help']
   const localized = (path: string, prefix: string) => prefix ? `${prefix}${path === '/' ? '' : path}` : path
 
-  await t.test('both language sitemaps keep public pages and omit functional pages', async () => {
+  await t.test('all language sitemaps keep public pages and omit functional pages', async () => {
     const index = await request('/sitemap_index.xml')
     assert.equal(index.status, 200)
     const maps = [...index.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => new URL(match[1]!).pathname)
-    assert.equal(maps.length, 2)
+    assert.equal(maps.length, SUPPORTED_LOCALE_CODES.length)
     const paths = new Set<string>()
     for (const map of maps) {
       const response = await request(map)
       assert.equal(response.status, 200, map)
       for (const match of response.body.matchAll(/<loc>([^<]+)<\/loc>/g)) paths.add(new URL(match[1]!).pathname.replace(/\/$/, '') || '/')
     }
-    for (const prefix of ['', '/zh']) {
+    for (const prefix of SUPPORTED_LOCALE_CODES.map(code => code === DEFAULT_LOCALE ? '' : '/' + code)) {
       for (const path of publicPages) assert.ok(paths.has(localized(path, prefix)), `Missing public page: ${prefix}${path}`)
     }
     for (const path of paths) {
-      const unprefixed = path.replace(/^\/zh(?=\/|$)/, '') || '/'
+      const unprefixed = path.replace(new RegExp('^/(' + SUPPORTED_LOCALE_CODES.join('|') + ')(?=/|$)'), '') || '/'
       assert.ok(!/^\/(dashboard|auth|mcp|sso|widget)(\/|$)/.test(unprefixed), path)
       assert.ok(!functional.some(blocked => unprefixed === blocked || unprefixed.startsWith(`${blocked}/`)), path)
     }
   })
 
-  await t.test('functional responses carry noindex in both languages, including redirects and client-rendered widgets', async () => {
-    for (const prefix of ['', '/zh']) {
+  await t.test('functional responses carry noindex in all languages, including redirects and client-rendered widgets', async () => {
+    for (const prefix of SUPPORTED_LOCALE_CODES.map(code => code === DEFAULT_LOCALE ? '' : '/' + code)) {
       for (const path of functional) {
         const route = localized(path, prefix)
         const response = await request(route)
@@ -64,7 +65,7 @@ test('SEO: sitemap and response indexing policies', { skip: !target, timeout: 60
   })
 
   await t.test('public responses remain indexable and robots.txt allows crawling functional pages', async () => {
-    for (const prefix of ['', '/zh']) {
+    for (const prefix of SUPPORTED_LOCALE_CODES.map(code => code === DEFAULT_LOCALE ? '' : '/' + code)) {
       for (const path of publicPages) {
         const route = localized(path, prefix)
         const response = await request(route)

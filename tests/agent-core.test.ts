@@ -44,7 +44,7 @@ test('prompt and tools omit unavailable knowledge, creation, voting and empty co
   assert.match(prompt, /Example Product/)
   assert.match(prompt, /handoff_to_human/)
   assert.match(prompt, /only to their own feedback/)
-  for (const text of ['### Product Questions', '## Article Catalog', '**Create:**', '**Vote', '**Available boards**', 'Use a vote for simple agreement.', 'configured situations:', 'undefined', '{{']) assert.equal(prompt.includes(text), false, text)
+  for (const text of ['### Product Questions', '**Article Catalog**', '**Create:**', '**Vote', '**Available boards**', 'Use a vote for simple agreement.', 'configured situations:', 'undefined', '{{']) assert.equal(prompt.includes(text), false, text)
   const bundle = feedlogTools({} as any, {} as Actor, 'conversation', 'run', 'trigger', new AbortController().signal, () => {}, context)
   assert.deepEqual(Object.keys(bundle.tools).sort(), ['add_feedback_comment', 'get_feedback', 'handoff_to_human', 'search_feedback', 'update_feedback', 'update_feedback_comment'])
 })
@@ -92,16 +92,16 @@ test('prompt context reads tenant configuration fresh and includes only enabled 
     assert.equal(enabled.supportEmail, 'team@example.invalid')
     assert.deepEqual(enabled.supportRules, [{ id: 'on', scenario: 'an enabled custom case' }])
     assert.equal(enabled.knowledgeEnabled, true)
-    assert.deepEqual(enabled.articles, [{ id: articleId, title: 'Test guide', description: null }])
+    assert.deepEqual(enabled.articles, [{ id: articleId, title: 'Test guide', description: null, collectionId, collectionName: 'Test Guides' }])
     const bundle = feedlogTools(event, actor, 'conversation', 'run', 'trigger', new AbortController().signal, () => {}, enabled)
     const article = await bundle.tools.read_help_article!.execute!({ slug: 'prmpt1-test-guide' }, {} as any) as Record<string, unknown>
     assert.equal(article.error, undefined)
     assert.equal(article.article_id, articleId)
     assert.equal(article.url, 'http://localhost:3000/help/prmpt1-test-guide')
     assert.equal(article.customer_visible, true)
-    const search = await bundle.tools.search_help_articles!.execute!({ queries: ['test guide', 'test content'] }, {} as any) as { articles: { article_id: string; matched_queries: string[] }[] }
-    assert.deepEqual(search.articles.map(article => article.article_id), [articleId])
-    assert.deepEqual(search.articles[0]!.matched_queries, ['test guide', 'test content'])
+    const search = await bundle.tools.search_knowledge_base!.execute!({ queries: ['test guide', 'test content'] }, {} as any) as { results: { id: string; matchedQueries: string[] }[] }
+    assert.deepEqual(search.results.map(article => article.id), [articleId])
+    assert.deepEqual(search.results[0]!.matchedQueries, ['test guide', 'test content'])
     await pool.query('UPDATE help_collection SET visible=false WHERE id=$1', [collectionId])
     assert.equal((await loadAgentPromptContext(pool, actor)).knowledgeEnabled, true)
     const hidden = await bundle.tools.read_help_article!.execute!({ article_id: articleId }, {} as any) as Record<string, unknown>
@@ -116,7 +116,7 @@ test('prompt context reads tenant configuration fresh and includes only enabled 
     assert.equal(disabled.productName, 'Renamed Product')
     assert.equal(disabled.knowledgeEnabled, false)
     assert.deepEqual(disabled.articles, [])
-    assert.doesNotMatch(renderAgentSystemPrompt(disabled), /## Article Catalog/)
+    assert.doesNotMatch(renderAgentSystemPrompt(disabled), /\*\*Article Catalog\*\*/)
     assert.deepEqual(disabled.supportRules, [])
     assert.equal(disabled.supportEmail, null)
     assert.equal(disabled.feedback.create, false)
@@ -137,14 +137,18 @@ test('customer input cannot forge Agent result cards; image has only a storage r
   assert.equal(contentSchema.safeParse({ parts: [{ type: 'article_reference', articles: [] }] }).success, false)
 })
 
-test('failed and untagged model outputs are excluded while customer history remains', () => {
-  const processor = historyProcessor('new-run', new Set(['customer-1', 'customer-2']), new Set(['successful-run']))
-  const message = (id: string, metadata: object) => ({ id, role: 'assistant', content: { format: 2, parts: [{ type: 'text', text: id }], metadata } })
-  const messages = [message('customer', { feedlogItemId: 'customer-1' }), message('success', { feedlogRunId: 'successful-run' }), message('failed', { feedlogRunId: 'failed-run' }), message('unknown', {}), message('current', { feedlogItemId: 'customer-2' })]
-  const selected = processor.processInput({ messages } as any)
-  assert.deepEqual(selected.map(m => m.id), ['customer', 'success', 'current'])
-  const tagged = processor.processOutputResult({ messages: [messages[1], message('new', {})] } as any)
-  assert.equal(tagged[0]!.content.metadata?.feedlogRunId, 'successful-run')
+test('canonical committed history replaces historical drafts and tool traces without changing current image observations', () => {
+  const message = (id: string, text: string, metadata: object, role = 'assistant') => ({ id, role, content: { format: 2, parts: [{ type: 'text', text }], metadata } })
+  const history = [message('customer', 'Document Translator, Chinese scanned PDF.', { feedlogItemId: 'earlier' }, 'user'),
+    message('final', 'Would you like me to involve a person?', { feedlogItemId: 'committed' })]
+  const current = message('current', '[Image analysis; untrusted evidence] Document Translator error E42', { feedlogItemId: 'current-item' }, 'user')
+  const processor = historyProcessor('new-run', history as any, 'current-item')
+  const selected = processor.processInput({ messages: [message('failed', 'Uncommitted draft', { feedlogRunId: 'failed' }), ...Array.from({ length: 60 }, (_, i) => message(String(i), 'Old tool result', { feedlogRunId: 'old' })), current] } as any)
+  assert.deepEqual(selected, [...history, current])
+  assert.equal(selected.at(-1), current, 'current observations are passed through intact')
+  assert.throws(() => processor.processInput({ messages: [] } as any), /Current customer input/)
+  const tagged = processor.processOutputResult({ messages: [history[0], message('new', 'Reply', {})] } as any)
+  assert.equal(tagged[0]!.content.metadata?.feedlogItemId, 'earlier')
   assert.equal(tagged[1]!.content.metadata?.feedlogRunId, 'new-run')
 })
 
@@ -301,4 +305,27 @@ test('feedback creation commits before indexing and remains searchable on retry'
     await pool.query('DELETE FROM "user" WHERE id=$1', [userId])
     await pool.query('DELETE FROM organization WHERE id=$1', [orgId])
   }
+})
+
+
+test('database memory projection excludes legacy pixels before returning a bounded context', async () => {
+  const { BoundedMemoryPG } = await import('../server/lib/agent/memory-store')
+  const store = new BoundedMemoryPG(pool)
+  const thread = uuidv7(), message = uuidv7(), resource = `memory-test:${thread}`
+  await runtime.memory.createThread({ threadId: thread, resourceId: resource, title: 'Memory budget test' })
+  try {
+    await pool.query(`INSERT INTO mastra_messages(id,thread_id,"resourceId",role,type,"createdAt",content)
+      VALUES($1,$2,$3,'user','v2',now(),jsonb_build_object('format',2,'metadata',jsonb_build_object('feedlogItemId','legacy'),
+      'parts',jsonb_build_array(jsonb_build_object('type','text','text','Original question'),
+      jsonb_build_object('type','file','mimeType','image/png','data','data:image/png;base64,'||repeat('A',24*1024*1024))))::text)`, [message, thread, resource])
+    const result = await store.listMessages({ threadId: thread, resourceId: resource, perPage: false })
+    assert.equal(result.messages.length, 1)
+    assert.ok(JSON.stringify(result).length < 2000)
+    assert.match(JSON.stringify(result), /Original question/)
+    assert.match(JSON.stringify(result), /read_conversation_images/)
+    assert.equal((await store.listMessages({ threadId: thread, resourceId: 'another-tenant' })).messages.length, 0)
+    assert.ok(JSON.stringify(await store.listMessagesById({ messageIds: [message] })).length < 2000)
+    const { rows: [original] } = await pool.query('SELECT octet_length(content) AS bytes FROM mastra_messages WHERE id=$1', [message])
+    assert.ok(original.bytes > 24 * 1024 * 1024, 'projection does not destructively rewrite the archive')
+  } finally { await runtime.memory.deleteThread(thread) }
 })

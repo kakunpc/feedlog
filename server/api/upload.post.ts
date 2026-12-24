@@ -3,9 +3,9 @@ import { nanoid } from 'nanoid'
 
 const IMAGE_MAX_BYTES = 20 * 1024 * 1024
 const VIDEO_MAX_BYTES = 100 * 1024 * 1024
-const ALLOWED_IMAGES = new Set(['image/png', 'image/jpeg'])
+const ALLOWED_IMAGES = new Set(['image/png', 'image/jpeg', 'image/webp'])
 
-// POST /api/upload — one PNG/JPEG (20 MB) or one MP4 (100 MB).
+// POST /api/upload — one PNG/JPEG/WebP (20 MB) or one MP4 (100 MB).
 // Images are converted in memory and only the resulting WebP is persisted.
 export default defineEventHandler(async (event) => {
   await requireAuth(event)
@@ -36,7 +36,7 @@ export default defineEventHandler(async (event) => {
         .webp({ quality: 82, effort: 4 })
         .toBuffer()
     } catch {
-      throw createError({ statusCode: 400, message: 'Invalid PNG or JPEG image' })
+      throw createError({ statusCode: 400, message: 'Invalid PNG, JPEG or WebP image' })
     }
 
     const stored = await blobStorage.put(`${basePath}.webp`, webp, {
@@ -60,5 +60,5 @@ export default defineEventHandler(async (event) => {
     return { key: stored.pathname, type: 'video' as const, mimeType: 'video/mp4' }
   }
 
-  throw createError({ statusCode: 415, message: 'Only PNG, JPEG, and MP4 files are supported' })
+  throw createError({ statusCode: 415, message: 'Only PNG, JPEG, WebP, and MP4 files are supported' })
 })

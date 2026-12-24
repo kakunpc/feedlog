@@ -6,7 +6,8 @@ const postDetailStore = usePostDetailStore()
 await callOnce(() => boardStore.fetchBoards())
 const { boards, boardMap } = storeToRefs(boardStore)
 const formatDate = useFormatDate()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const feedbackTranslations = useFeedbackTranslations()
 
 // ---- Filter system ----
 
@@ -23,7 +24,7 @@ const fieldDefs = computed(() => [
   {
     key: 'boardId' as FieldKey, kind: 'enum' as const, label: t('dashboard.filter.board'), icon: 'lucide:layers',
     options: [
-      ...boards.value.map(b => ({ value: b.id, label: b.name })),
+      ...boards.value.map(b => ({ value: b.id, label: feedbackTranslations.getBoardName(b.id, boardMap.value.get(b.id) ?? b.name) })),
       { value: 'none', label: t('dashboard.filter.noBoard') },
     ],
   },
@@ -157,10 +158,48 @@ const { data: postsData, refresh: refreshPosts, status: fetchStatus } = await us
     order: sortOrder.value,
     page: currentPage.value,
     pageSize,
+    locale: locale.value,
   })),
 })
 
 const posts = computed(() => postsData.value?.data ?? [])
+
+function hydrateFeedbackTranslations(fetchRemote = false) {
+  if (posts.value.length) {
+    feedbackTranslations.seedFromSsr('post', posts.value)
+    if (fetchRemote && import.meta.client) {
+      void feedbackTranslations.requestBatch('post', posts.value.map(p => p.id))
+    }
+  }
+  if (fetchRemote && import.meta.client && boards.value.length) {
+    void feedbackTranslations.requestBoards(boards.value)
+  }
+}
+
+hydrateFeedbackTranslations(false)
+onMounted(() => hydrateFeedbackTranslations(true))
+watch(
+  [() => posts.value.map(p => p.id).join(','), () => boards.value.length, locale],
+  () => { hydrateFeedbackTranslations(true) },
+)
+
+function displayTitle(fb: PostListItem): string {
+  const entry = feedbackTranslations.getEntry('post', fb.id)
+  return (entry?.status === 'ready' && entry.payload?.title) ? entry.payload.title : fb.title
+}
+
+function displayExcerpt(fb: PostListItem): string | null {
+  const entry = feedbackTranslations.getEntry('post', fb.id)
+  return (entry?.status === 'ready' && entry.payload?.excerpt !== undefined) ? entry.payload.excerpt : fb.excerpt
+}
+
+function displayBoardName(boardId: string): string {
+  return feedbackTranslations.getBoardName(boardId, boardMap.value.get(boardId) ?? t('dashboard.feedback.unknownBoard'))
+}
+
+function isPostTranslating(fb: PostListItem): boolean {
+  return feedbackTranslations.isTranslating('post', fb.id, `${fb.title} ${fb.excerpt ?? ''}`)
+}
 const pagination = computed(() => postsData.value?.pagination ?? { page: 1, pageSize, total: 0 })
 const totalPages = computed(() => Math.ceil(pagination.value.total / pagination.value.pageSize))
 
@@ -200,7 +239,7 @@ function openPostDetail(item: PostListItem) {
 }
 
 // Local update handlers
-function onPostUpdated(updated: { id: string; status?: string; boardId?: string | null; [key: string]: any }) {
+function onPostUpdated(updated: { id: string; status?: string; boardId?: string | null; [key: string]: unknown }) {
   const list = postsData.value?.data
   if (!list) return
   const idx = list.findIndex(p => p.id === updated.id)
@@ -218,7 +257,7 @@ function onPostUpdated(updated: { id: string; status?: string; boardId?: string 
     return
   }
 
-  Object.assign(list[idx], updated)
+  Object.assign(list[idx]!, updated)
 }
 
 function onPostDeleted(postId: string) {
@@ -233,8 +272,9 @@ function onPostDeleted(postId: string) {
 </script>
 
 <template>
-  <!-- Top bar -->
-  <header class="h-14 md:h-16 px-4 md:px-6 border-b border-border flex items-center justify-between shrink-0 bg-card backdrop-blur-sm">
+  <div class="flex-1 flex flex-col min-h-0 min-w-0">
+    <!-- Top bar -->
+    <header class="h-14 md:h-16 px-4 md:px-6 border-b border-border flex items-center justify-between shrink-0 bg-card backdrop-blur-sm">
     <div class="flex items-center gap-4">
       <h2 class="hidden sm:block font-heading text-lg font-bold">{{ $t('dashboard.feedback.title') }}</h2>
       <div class="hidden md:block h-4 w-[1px] bg-border" />
@@ -345,7 +385,7 @@ function onPostDeleted(postId: string) {
       </div>
 
       <!-- Data table -->
-      <div class="flex-1 overflow-auto" :class="{ 'opacity-50 pointer-events-none': fetchStatus === 'pending' && posts.length > 0 }" style="transition: opacity 0.2s ease;">
+      <div class="feedback-table-scroll scrollbar-subtle flex-1 overflow-auto" :class="{ 'opacity-50 pointer-events-none': fetchStatus === 'pending' && posts.length > 0 }" style="transition: opacity 0.2s ease;">
         <!-- Loading -->
         <div v-if="fetchStatus === 'pending' && posts.length === 0" class="flex items-center justify-center py-16">
           <div class="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" />
@@ -398,11 +438,15 @@ function onPostDeleted(postId: string) {
                       {{ $t(statusLabelKey(fb.status)) }}
                     </span>
                     <span v-if="fb.boardId" class="text-[10px] font-medium text-muted-foreground">
-                      {{ boardMap.get(fb.boardId) ?? $t('dashboard.feedback.unknownBoard') }}
+                      {{ displayBoardName(fb.boardId) }}
                     </span>
                   </div>
-                  <h4 class="text-sm font-bold truncate">{{ fb.title }}</h4>
-                  <p class="text-[11px] text-muted-foreground truncate mt-0.5">{{ fb.excerpt }}</p>
+                  <h4 class="text-sm font-bold truncate">{{ displayTitle(fb) }}</h4>
+                  <p class="text-[11px] text-muted-foreground truncate mt-0.5">{{ displayExcerpt(fb) }}</p>
+                  <p v-if="isPostTranslating(fb)" class="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
+                    <Icon name="lucide:loader-2" size="10" class="animate-spin text-primary/70" />
+                    <span>{{ $t('multilingual.inbox.translating') }}</span>
+                  </p>
                   <div class="flex items-center gap-3 mt-1.5 text-[11px] text-muted-foreground">
                     <div class="flex items-center gap-1">
                       <UserAvatar :author="fb.author" :size="4" />
@@ -420,11 +464,11 @@ function onPostDeleted(postId: string) {
           </div>
 
           <!-- Desktop table -->
-          <table class="hidden md:table w-full text-left border-collapse min-w-[900px] table-fixed">
+          <table class="feedback-table hidden md:table w-full text-left border-collapse table-fixed">
             <thead class="sticky top-0 bg-background border-b border-border z-10">
               <tr>
                 <th
-                  class="w-[72px] px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground cursor-pointer hover:text-primary transition-colors"
+                  class="w-[96px] px-2 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground cursor-pointer hover:text-primary transition-colors"
                   @click="toggleSort('votes')"
                 >
                   <div class="flex items-center gap-1">
@@ -432,11 +476,11 @@ function onPostDeleted(postId: string) {
                     <Icon v-if="sortBy === 'votes'" :name="sortOrder === 'asc' ? 'lucide:arrow-up' : 'lucide:arrow-down'" size="14" class="text-primary" />
                   </div>
                 </th>
-                <th class="w-1/4 px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{{ $t('dashboard.feedback.colTitle') }}</th>
-                <th class="w-[152px] px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{{ $t('dashboard.feedback.colBoard') }}</th>
-                <th class="w-[160px] px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{{ $t('dashboard.feedback.colAuthor') }}</th>
+                <th class="px-2 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{{ $t('dashboard.feedback.colTitle') }}</th>
+                <th class="feedback-col-board px-2 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{{ $t('dashboard.feedback.colBoard') }}</th>
+                <th class="feedback-col-author px-2 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{{ $t('dashboard.feedback.colAuthor') }}</th>
                 <th
-                  class="w-[104px] px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground cursor-pointer hover:text-primary transition-colors"
+                  class="w-[104px] px-2 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground cursor-pointer hover:text-primary transition-colors"
                   @click="toggleSort('comments')"
                 >
                   <div class="flex items-center gap-1">
@@ -445,7 +489,7 @@ function onPostDeleted(postId: string) {
                   </div>
                 </th>
                 <th
-                  class="w-[122px] px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground cursor-pointer hover:text-primary transition-colors"
+                  class="w-[104px] px-2 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground cursor-pointer hover:text-primary transition-colors"
                   @click="toggleSort('createdAt')"
                 >
                   <div class="flex items-center gap-1">
@@ -453,7 +497,7 @@ function onPostDeleted(postId: string) {
                     <Icon v-if="sortBy === 'createdAt'" :name="sortOrder === 'asc' ? 'lucide:arrow-up' : 'lucide:arrow-down'" size="14" class="text-primary" />
                   </div>
                 </th>
-                <th class="w-[80px] px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{{ $t('dashboard.feedback.colStatus') }}</th>
+                <th class="w-[108px] px-2 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{{ $t('dashboard.feedback.colStatus') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-border">
@@ -464,50 +508,54 @@ function onPostDeleted(postId: string) {
                 @click="openPostDetail(fb)"
               >
                 <!-- Votes -->
-                <td class="px-6 py-4">
+                <td class="px-2 py-4">
                   <div class="flex flex-col items-center justify-center w-10 h-10 rounded-lg bg-background border border-border">
                     <Icon name="lucide:chevron-up" size="14" class="text-muted-foreground" />
                     <span class="text-xs font-bold">{{ fb.voteCount }}</span>
                   </div>
                 </td>
                 <!-- Title -->
-                <td class="px-4 py-4 overflow-hidden">
+                <td class="px-2 py-4 overflow-hidden">
                   <div class="flex flex-col max-w-full">
-                    <span class="text-sm font-bold group-hover:text-primary transition-colors truncate">{{ fb.title }}</span>
-                    <span class="text-[11px] text-muted-foreground truncate">{{ fb.excerpt }}</span>
+                    <span class="text-sm font-bold group-hover:text-primary transition-colors truncate">{{ displayTitle(fb) }}</span>
+                    <span class="text-[11px] text-muted-foreground truncate">{{ displayExcerpt(fb) }}</span>
+                    <span v-if="isPostTranslating(fb)" class="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
+                      <Icon name="lucide:loader-2" size="10" class="animate-spin text-primary/70" />
+                      <span>{{ $t('multilingual.inbox.translating') }}</span>
+                    </span>
                   </div>
                 </td>
                 <!-- Board -->
-                <td class="px-4 py-4">
+                <td class="px-2 py-4">
                   <span
                     v-if="fb.boardId"
                     class="inline-block max-w-full truncate text-xs font-medium text-muted-foreground bg-muted px-2 py-1 rounded whitespace-nowrap"
-                    :title="boardMap.get(fb.boardId) ?? $t('dashboard.feedback.unknownBoard')"
+                    :title="displayBoardName(fb.boardId)"
                   >
-                    {{ boardMap.get(fb.boardId) ?? $t('dashboard.feedback.unknownBoard') }}
+                    {{ displayBoardName(fb.boardId) }}
                   </span>
                   <span v-else class="text-xs italic text-muted-foreground">—</span>
                 </td>
                 <!-- Author -->
-                <td class="px-4 py-4">
+                <td class="px-2 py-4">
                   <div class="flex items-center gap-2">
                     <UserAvatar :author="fb.author" :size="6" />
                     <span class="text-xs font-medium truncate">{{ authorName(fb.author) }}</span>
                   </div>
                 </td>
                 <!-- Comments -->
-                <td class="px-4 py-4">
+                <td class="px-2 py-4">
                   <div class="flex items-center gap-1 text-xs font-bold text-muted-foreground">
                     <Icon name="lucide:message-square" size="14" />
                     {{ fb.commentCount }}
                   </div>
                 </td>
                 <!-- Created -->
-                <td class="px-4 py-4">
+                <td class="px-2 py-4">
                   <span class="text-xs font-medium text-muted-foreground">{{ formatDate(fb.createdAt) }}</span>
                 </td>
                 <!-- Status -->
-                <td class="px-4 py-4">
+                <td class="px-2 py-4">
                   <span
                     class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border"
                     :style="{
@@ -564,8 +612,27 @@ function onPostDeleted(postId: string) {
     </div>
   </div>
 
-  <!-- Modals -->
-  <SubmitModal v-model:open="showSubmit" :default-board-id="defaultBoardId" @created="refreshPosts()" />
-  <PostDetailModal v-model:open="showDetail" :slug="detailSlug" @updated="onPostUpdated" @deleted="onPostDeleted" />
+    <!-- Modals -->
+    <SubmitModal v-model:open="showSubmit" :default-board-id="defaultBoardId" @created="refreshPosts()" />
+    <PostDetailModal v-model:open="showDetail" :slug="detailSlug" @updated="onPostUpdated" @deleted="onPostDeleted" />
+  </div>
 </template>
 
+<style scoped>
+.feedback-table-scroll {
+  container-type: inline-size;
+}
+
+.feedback-table {
+  /* Keep compact columns at 822px; share added space across the text columns. */
+  --extra-column-space: max(0px, calc(100cqi - 822px));
+}
+
+.feedback-col-board {
+  width: calc(112px + var(--extra-column-space) * 0.25);
+}
+
+.feedback-col-author {
+  width: calc(120px + var(--extra-column-space) * 0.3);
+}
+</style>

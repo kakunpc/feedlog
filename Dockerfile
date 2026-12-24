@@ -1,8 +1,5 @@
-# Stage 1: Install dependencies (runs on BUILDPLATFORM for native speed).
-# pnpm.supportedArchitectures in package.json ensures all target-arch optional
-# binaries (e.g. sharp for linux-x64 + linux-arm64) are fetched in this single
-# install, so the .output produced in stage 2 is arch-portable.
-FROM --platform=$BUILDPLATFORM node:22.23.4-slim@sha256:de170b39439eb0e5a3444ad7d60b015614a381e10fecae2e30ec9e735122f38d AS deps
+# Build for the target architecture because sharp ships native binaries.
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS deps
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -10,13 +7,11 @@ RUN corepack enable && corepack prepare pnpm@10 --activate
 
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile
 
-# Stage 2: Build (runs on BUILDPLATFORM for native speed; produces a
-# multi-arch-portable .output because deps already contain all target archs).
-FROM --platform=$BUILDPLATFORM node:22.23.4-slim@sha256:de170b39439eb0e5a3444ad7d60b015614a381e10fecae2e30ec9e735122f38d AS builder
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS builder
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -32,14 +27,23 @@ COPY . .
 # any S3-compatible service via plain `docker run -e S3_*=...`.
 
 ENV NITRO_PRESET=node-server
-# Nitro's production bundle can exceed Node's default ~2 GB heap while
-# Rollup traces the server dependency graph. This only affects the builder;
-# the runtime container keeps Node's normal memory limit.
+
+# Peak V8 heap use is about 1.5 GiB, reached while Nitro bundles the server.
 ENV NODE_OPTIONS=--max-old-space-size=4096
+
+# Rolldown's mimalloc otherwise keeps memory it has freed, which adds about
+# 750 MiB to the peak. These apply to this stage only, not to the runner.
+ENV MIMALLOC_PURGE_DELAY=0
+ENV MIMALLOC_ARENA_EAGER_COMMIT=0
+
 RUN pnpm build
 
 # Stage 3: Production
-FROM node:22.23.4-slim@sha256:de170b39439eb0e5a3444ad7d60b015614a381e10fecae2e30ec9e735122f38d AS runner
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS runner
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 

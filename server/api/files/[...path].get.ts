@@ -1,3 +1,5 @@
+import { WEB_SOURCE_SNAPSHOT_PREFIX } from '#layers/feedlog/shared/constants/web-source'
+
 // `blobStorage` auto-imported from server/utils/blob.ts.
 
 // GET /api/files/** — Serve uploaded files (local dev proxy)
@@ -6,6 +8,9 @@ export default defineEventHandler(async (event) => {
   if (!path) {
     throw createError({ statusCode: 400, message: 'Path required' })
   }
+
+  const normalized = decodeURIComponent(decodeURIComponent(path)).replace(/^\/+/, '')
+  if (normalized.startsWith(WEB_SOURCE_SNAPSHOT_PREFIX) || normalized.split('/').includes('..')) throw createError({ statusCode: 404 })
 
   // Native video controls seek by requesting a byte range. The generic blob
   // serve() helper always returns 200 with the whole file, which makes the
