@@ -1,5 +1,6 @@
 {
   "milestone": {
+    "palette": "Colores recomendados",
     "added": "Se añadió el hito «{name}»",
     "removed": "Se quitó el hito «{name}»",
     "title": "Hitos",

@@ -1,5 +1,6 @@
 {
   "milestone": {
+    "palette": "Màu đề xuất",
     "added": "Đã thêm cột mốc “{name}”",
     "removed": "Đã gỡ cột mốc “{name}”",
     "title": "Cột mốc",

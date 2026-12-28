@@ -8,7 +8,22 @@ const { canModerate } = usePermission(computed(() => undefined), 'post')
 const { data: items, refresh } = await useFetch<Milestone[]>('/api/milestones')
 const editing = ref<string>()
 const name = ref('')
-const color = ref('#FF00FF')
+const palette = [
+  '#E11D48', '#EA580C', '#F59E0B', '#FDE047', '#A3E635', '#16A34A', '#0D9488', '#06B6D4',
+  '#38BDF8', '#2563EB', '#4F46E5', '#9333EA', '#D946EF', '#F472B6', '#A16207', '#64748B',
+]
+
+function randomColor(previous?: string) {
+  const choices = palette.filter(hex => hex !== previous?.toUpperCase())
+  const used = new Set(items.value?.map(item => item.color.toUpperCase()))
+  const unused = choices.filter(hex => !used.has(hex))
+  const pool = unused.length ? unused : choices
+  return pool[Math.floor(Math.random() * pool.length)]!
+}
+
+// Reuse the server's choice during hydration, then draw again on the next visit.
+const color = useState('milestone-form-color', () => randomColor())
+onUnmounted(() => clearNuxtState('milestone-form-color'))
 const valid = computed(() => /^#[0-9a-f]{6}$/i.test(color.value))
 const busy = ref(false)
 const input = ref<HTMLInputElement>()
@@ -16,7 +31,7 @@ const input = ref<HTMLInputElement>()
 function edit(item?: Milestone) {
   editing.value = item?.id
   name.value = item?.name ?? ''
-  color.value = item?.color ?? '#FF00FF'
+  color.value = item?.color ?? randomColor(color.value)
   input.value?.focus()
 }
 
@@ -85,6 +100,23 @@ async function remove(item: Milestone) {
             <button v-if="editing" type="button" :disabled="busy" class="h-10 px-3 text-sm" @click="edit()">{{ $t('common.cancel') }}</button>
             <button :disabled="busy || !valid || !name.trim()" class="h-10 rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50">{{ editing ? $t('common.save') : $t('milestone.create') }}</button>
           </div>
+          <fieldset class="min-w-0">
+            <legend class="mb-2 text-xs font-semibold">{{ $t('milestone.palette') }}</legend>
+            <div class="grid max-w-xs grid-cols-8 gap-y-1 sm:flex sm:max-w-none sm:flex-wrap sm:gap-1">
+              <button
+                v-for="hex in palette" :key="hex" type="button"
+                :title="hex" :aria-label="hex" :aria-pressed="color.toUpperCase() === hex"
+                class="flex h-8 w-full sm:w-8 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
+                @click="color = hex"
+              >
+                <span
+                  class="size-6 rounded-full border border-foreground/10 transition-transform hover:scale-110"
+                  :class="{ 'ring-2 ring-foreground ring-offset-2 ring-offset-card': color.toUpperCase() === hex }"
+                  :style="{ backgroundColor: hex }"
+                />
+              </button>
+            </div>
+          </fieldset>
         </form>
         <ul class="dashboard-panel divide-y divide-border">
           <li v-for="item in items" :key="item.id" class="flex items-center gap-3 px-5 py-4">

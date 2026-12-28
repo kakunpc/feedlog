@@ -1,5 +1,6 @@
 {
   "milestone": {
+    "palette": "Empfohlene Farben",
     "added": "Meilenstein „{name}“ hinzugefügt",
     "removed": "Meilenstein „{name}“ entfernt",
     "title": "Meilensteine",

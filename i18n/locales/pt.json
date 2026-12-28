@@ -1,5 +1,6 @@
 {
   "milestone": {
+    "palette": "Cores sugeridas",
     "added": "Marco “{name}” adicionado",
     "removed": "Marco “{name}” removido",
     "title": "Marcos",

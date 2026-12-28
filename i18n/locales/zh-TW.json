@@ -1,5 +1,6 @@
 {
   "milestone": {
+    "palette": "推薦顏色",
     "added": "新增里程碑「{name}」",
     "removed": "移除里程碑「{name}」",
     "title": "里程碑",
