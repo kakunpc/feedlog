@@ -1,3 +1,4 @@
+import { ROADMAP_STATUSES } from '../../shared/types/post'
 import { timestampCursorKey } from './query-pagination'
 import { feedbackSummaryFields } from './feedback-queries'
 import { postFilterConditions, type PostFilter } from '../utils/postFilterConditions'
@@ -409,7 +410,6 @@ export async function listManagementFeedback(context: ContentReader, input: { fi
   }
 }
 
-const ROADMAP_STATUSES = ['planned', 'in_progress', 'done'] as const
 const PAGE_SIZE = 10
 
 interface RoadmapColumn {

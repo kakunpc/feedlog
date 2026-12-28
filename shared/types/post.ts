@@ -1,12 +1,9 @@
 // Post status enum
-export const POST_STATUSES = ['open', 'planned', 'in_progress', 'done', 'cancelled'] as const
+export const POST_STATUSES = ['open', 'planned', 'in_progress', 'pending_review', 'done', 'cancelled'] as const
 export type PostStatus = typeof POST_STATUSES[number]
 
-// The board's default view: work that is still live. 'done' is the only status
-// a visitor has to ask for explicitly upstream; this fork also excludes cancelled.
-// A finished card answers nothing
-// they came to the board for.
-export const ACTIVE_STATUSES = ['open', 'planned', 'in_progress'] as const
+// Keep tickets visible until completed or cancelled.
+export const ACTIVE_STATUSES = ['open', 'planned', 'in_progress', 'pending_review'] as const
 
 /** What the board's status control can be set to. */
 export type BoardStatusFilter = 'active' | 'all' | PostStatus
@@ -31,8 +28,8 @@ export function parseStatusParam(raw: unknown): PostStatus[] {
     .filter((s): s is PostStatus => (POST_STATUSES as readonly string[]).includes(s))
 }
 
-// Roadmap only shows these three statuses (excludes 'open')
-export const ROADMAP_STATUSES = ['planned', 'in_progress', 'done'] as const
+// Roadmap columns in workflow order.
+export const ROADMAP_STATUSES = ['planned', 'in_progress', 'pending_review', 'done'] as const
 export type RoadmapStatus = typeof ROADMAP_STATUSES[number]
 
 // Centralized status configuration
@@ -48,6 +45,7 @@ export const STATUS_CONFIG: Record<PostStatus, StatusConfig> = {
   open: { label: 'Open', color: '#9ca3af', cssVar: '--status-open' },
   planned: { label: 'Planned', color: '#3b82f6', cssVar: '--status-planned' },
   in_progress: { label: 'In Progress', color: '#f59e0b', cssVar: '--status-in-progress' },
+  pending_review: { label: 'Awaiting Confirmation', color: '#8b5cf6', cssVar: '--status-pending-review' },
   done: { label: 'Completed', color: '#22c55e', cssVar: '--status-done' },
   cancelled: { label: 'Cancelled', color: '#ef4444', cssVar: '--status-cancelled' },
 }

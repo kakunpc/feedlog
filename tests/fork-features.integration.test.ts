@@ -37,6 +37,22 @@ test('fork moderation retains assignees, audit comments, private email and media
   const history = await request(`/api/posts/${created.id}/comments`)
   assert.ok(history.data.some((row: typeof change) =>
     row.metadata?.fromAssigneeName === signup.user.name && row.metadata.toAssigneeName === null))
+  const ticket = await request('/api/posts', { title: 'Review workflow', content: 'Confirm the result' })
+  const setStatus = (status: string) => request(`/api/admin/posts/${ticket.id}`, { status }, 'PATCH')
+  const matchesTicket = (row: { id: string }) => row.id === ticket.id
+  await setStatus('in_progress')
+  await setStatus('pending_review')
+  assert.equal((await request('/api/posts/' + ticket.slug)).status, 'pending_review')
+  assert.ok((await request('/api/posts?status=pending_review')).data.some(matchesTicket))
+  assert.ok((await request('/api/roadmap')).pending_review.data.some(matchesTicket))
+  const audit = await request(`/api/posts/${ticket.id}/comments`)
+  assert.ok(audit.data.some((row: typeof change) =>
+    row.metadata?.fromStatus === 'in_progress' && row.metadata.toStatus === 'pending_review'))
+  await setStatus('done')
+  const roadmap = await request('/api/roadmap')
+  assert.ok(!roadmap.pending_review.data.some(matchesTicket))
+  assert.ok(roadmap.done.data.some(matchesTicket))
+
   const form = new FormData()
   form.append('file', new File([new Uint8Array([0, 0, 0, 12, 102, 116, 121, 112, 105, 115, 111, 109])], 'test.mp4', { type: 'video/mp4' }))
   const uploaded = await fetch(origin + '/api/upload', { method: 'POST', headers: { cookie, origin }, body: form })

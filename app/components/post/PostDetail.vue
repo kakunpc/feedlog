@@ -641,6 +641,9 @@ async function handleShare() {
             <div class="w-3 h-3 rounded-full" :style="{ backgroundColor: `var(${(STATUS_CONFIG[post.status as keyof typeof STATUS_CONFIG] ?? STATUS_CONFIG.open).cssVar})` }" />
             <span class="font-bold text-sm">{{ $t(statusLabelKey(post.status)) }}</span>
           </div>
+          <p v-if="post.status === 'pending_review'" class="mt-2 text-xs leading-relaxed text-muted-foreground">
+            {{ $t('post.detail.pendingReviewHint') }}
+          </p>
         </div>
         <!-- Assignee: visible to everyone, editable by managers and owners. -->
         <div v-if="!isMerged">

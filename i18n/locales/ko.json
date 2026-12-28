@@ -29,6 +29,7 @@
     "open": "접수됨",
     "planned": "계획됨",
     "in_progress": "진행 중",
+    "pending_review": "확인 대기",
     "done": "완료됨",
     "cancelled": "Cancelled"
   },
@@ -273,6 +274,7 @@
         "saveFailed": "저장에 실패했습니다",
         "deleteFailed": "삭제에 실패했습니다"
       },
+      "pendingReviewHint": "작업이 완료되었습니다. 작성자께서는 결과를 확인해 주세요.",
       "assignee": "Assignee"
     },
     "merge": {

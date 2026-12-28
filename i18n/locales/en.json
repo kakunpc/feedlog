@@ -29,6 +29,7 @@
     "open": "Open",
     "planned": "Planned",
     "in_progress": "In Progress",
+    "pending_review": "Awaiting Confirmation",
     "done": "Completed",
     "cancelled": "Cancelled"
   },
@@ -273,6 +274,7 @@
         "saveFailed": "Failed to save",
         "deleteFailed": "Failed to delete"
       },
+      "pendingReviewHint": "Work is complete. The ticket creator is asked to verify the result.",
       "assignee": "Assignee"
     },
     "merge": {
