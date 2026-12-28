@@ -80,6 +80,7 @@ export const usePostDetailStore = defineStore('postDetail', () => {
       content: '',
       status: item.status,
       boardId: item.boardId,
+      milestones: item.milestones,
       assigneeId: null,
       assignee: null,
       voteCount: item.voteCount,

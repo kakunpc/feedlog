@@ -38,6 +38,7 @@ export function useDashboardNav(): DashboardNav {
     ]),
     productNav: computed(() => [
       { label: t('dashboard.nav.portalSettings'), to: '/dashboard/settings/portal', icon: 'lucide:layout-template' },
+      { label: t('milestone.title'), to: '/dashboard/milestones', icon: 'lucide:flag' },
       { label: t('dashboard.boards.title'), to: '/dashboard/boards', icon: 'lucide:settings-2' },
     ]),
     settingsNav: computed(() => [

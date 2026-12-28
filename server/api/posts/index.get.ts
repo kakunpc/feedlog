@@ -20,5 +20,5 @@ export default defineEventHandler(async (event): Promise<CursorPaginatedList<Pos
   const orgId = event.context.orgId!
   const translate = await resolveReadTranslationContext(event, orgId, locale, { public: true })
 
-  return listPublicFeedback({ db: useDB(), orgId }, { boardId, status: statuses, sort, order, cursor, pageSize, locale, ids, translate }, session?.user.id)
+  return listPublicFeedback({ db: useDB(), orgId }, { boardId, milestone: parseUuidIdsParam(query.milestone, 100), status: statuses, sort, order, cursor, pageSize, locale, ids, translate }, session?.user.id)
 })

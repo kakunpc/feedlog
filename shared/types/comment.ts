@@ -17,8 +17,11 @@ export interface CommentItem {
   hasLiked: boolean
   author: CommentAuthor
   content: string
-  type: 'comment' | 'mergedPost' | 'statusChange' | 'assigneeChange'
+  type: 'comment' | 'mergedPost' | 'statusChange' | 'assigneeChange' | 'milestoneChange'
   metadata?: {
+    milestoneId?: string
+    milestoneName?: string
+    assigned?: boolean
     fromStatus?: string
     toStatus?: string
     fromAssigneeId?: string | null

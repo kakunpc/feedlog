@@ -1,3 +1,4 @@
+import { milestonesByPost } from '../../../services/milestones'
 import { eq, and, desc, sql, inArray } from 'drizzle-orm'
 import { post, postSearch, user } from '#layers/feedlog/server/db/schemas'
 import { computeTranslationHash, fillStaticSamplePostTranslations, readCachedTranslations, translateWithCache } from '#layers/feedlog/server/lib/translation'
@@ -47,6 +48,7 @@ export default defineEventHandler(async (event): Promise<PagePaginatedList<PostL
             context: 'Product feedback post',
             items: fullRows.map(r => ({
               id: r.id,
+          milestones: tags.get(r.id),
               sourceHash: hashes.get(r.id)!,
               fields: { title: r.title, content: r.content, ...(r.excerpt ? { excerpt: r.excerpt } : {}) },
               buildPayload: f => ({
@@ -63,11 +65,13 @@ export default defineEventHandler(async (event): Promise<PagePaginatedList<PostL
           )
     }
 
+    const tags = await milestonesByPost({ db, orgId }, rows)
     return {
       data: rows.map((r) => {
         const cached = cachedTranslations.get(r.id)
         return {
           id: r.id,
+          milestones: tags.get(r.id),
           slug: r.slug,
           title: r.title,
           excerpt: r.excerpt,

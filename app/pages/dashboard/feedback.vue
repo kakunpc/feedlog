@@ -11,11 +11,12 @@ const feedbackTranslations = useFeedbackTranslations()
 
 // ---- Filter system ----
 
-type FieldKey = 'status' | 'boardId' | 'author' | 'created' | 'merged'
+type FieldKey = 'status' | 'boardId' | 'milestone' | 'author' | 'created' | 'merged'
 
 const { data: authorsData } = await useFetch<{ data: { id: string, name: string | null, email: string | null, image: string | null }[] }>('/api/admin/posts/authors')
 const authors = computed(() => authorsData.value?.data ?? [])
 
+const { data: milestones } = await useFetch<Milestone[]>('/api/milestones')
 const fieldDefs = computed(() => [
   {
     key: 'status' as FieldKey, kind: 'enum' as const, label: t('dashboard.filter.status'), icon: 'lucide:activity',
@@ -27,6 +28,10 @@ const fieldDefs = computed(() => [
       ...boards.value.map(b => ({ value: b.id, label: feedbackTranslations.getBoardName(b.id, boardMap.value.get(b.id) ?? b.name) })),
       { value: 'none', label: t('dashboard.filter.noBoard') },
     ],
+  },
+  {
+    key: 'milestone' as FieldKey, kind: 'enum' as const, label: t('milestone.title'), icon: 'lucide:flag', searchable: true,
+    options: (milestones.value ?? []).map(m => ({ value: m.id, label: m.name, color: m.color })),
   },
   {
     key: 'author' as FieldKey, kind: 'enum' as const, label: t('dashboard.filter.author'), icon: 'lucide:user', searchable: true,
@@ -245,6 +250,10 @@ function onPostUpdated(updated: { id: string; status?: string; boardId?: string 
   const idx = list.findIndex(p => p.id === updated.id)
   if (idx === -1) return
 
+  if (updated.milestones && conditions.value.some(c => c.field === 'milestone')) {
+    void refreshPosts()
+    return
+  }
   const dropped = (field: EnumFilterField, value: string) => {
     const c = findCondition(conditions.value, field)
     if (!c || c.field === 'created' || c.field === 'merged' || !c.values.length) return false
@@ -442,6 +451,9 @@ function onPostDeleted(postId: string) {
                     </span>
                   </div>
                   <h4 class="text-sm font-bold truncate">{{ displayTitle(fb) }}</h4>
+                  <div v-if="fb.milestones?.length" class="mt-1 flex flex-wrap gap-1">
+                    <MilestoneBadge v-for="item in fb.milestones" :key="item.id" :item="item" />
+                  </div>
                   <p class="text-[11px] text-muted-foreground truncate mt-0.5">{{ displayExcerpt(fb) }}</p>
                   <p v-if="isPostTranslating(fb)" class="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
                     <Icon name="lucide:loader-2" size="10" class="animate-spin text-primary/70" />
@@ -518,6 +530,9 @@ function onPostDeleted(postId: string) {
                 <td class="px-2 py-4 overflow-hidden">
                   <div class="flex flex-col max-w-full">
                     <span class="text-sm font-bold group-hover:text-primary transition-colors truncate">{{ displayTitle(fb) }}</span>
+                    <div v-if="fb.milestones?.length" class="my-1 flex flex-wrap gap-1">
+                      <MilestoneBadge v-for="item in fb.milestones" :key="item.id" :item="item" />
+                    </div>
                     <span class="text-[11px] text-muted-foreground truncate">{{ displayExcerpt(fb) }}</span>
                     <span v-if="isPostTranslating(fb)" class="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
                       <Icon name="lucide:loader-2" size="10" class="animate-spin text-primary/70" />

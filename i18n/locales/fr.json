@@ -1,4 +1,17 @@
 {
+  "milestone": {
+    "palette": "Couleurs suggérées",
+    "added": "Jalon « {name} » ajouté",
+    "removed": "Jalon « {name} » retiré",
+    "title": "Jalons",
+    "create": "Créer un jalon",
+    "color": "Couleur",
+    "empty": "Aucun jalon",
+    "clear": "Tout effacer",
+    "duplicate": "Ce nom existe déjà.",
+    "failed": "Veuillez réessayer.",
+    "remove": "Ce jalon sera supprimé de tous les tickets. Les tickets seront conservés."
+  },
   "a11y": {
     "language": "Langue",
     "loading": "Chargement",

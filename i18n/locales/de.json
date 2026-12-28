@@ -1,4 +1,17 @@
 {
+  "milestone": {
+    "palette": "Empfohlene Farben",
+    "added": "Meilenstein „{name}“ hinzugefügt",
+    "removed": "Meilenstein „{name}“ entfernt",
+    "title": "Meilensteine",
+    "create": "Meilenstein erstellen",
+    "color": "Farbe",
+    "empty": "Keine Meilensteine",
+    "clear": "Alle entfernen",
+    "duplicate": "Name bereits vergeben.",
+    "failed": "Bitte erneut versuchen.",
+    "remove": "Der Meilenstein wird aus allen Tickets entfernt. Die Tickets bleiben erhalten."
+  },
   "a11y": {
     "language": "Sprache",
     "loading": "Wird geladen",

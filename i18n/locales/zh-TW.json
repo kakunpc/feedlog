@@ -1,4 +1,17 @@
 {
+  "milestone": {
+    "palette": "推薦顏色",
+    "added": "新增里程碑「{name}」",
+    "removed": "移除里程碑「{name}」",
+    "title": "里程碑",
+    "create": "新增里程碑",
+    "color": "顏色",
+    "empty": "尚無里程碑",
+    "clear": "全部清除",
+    "duplicate": "此名稱已存在",
+    "failed": "操作失敗，請重試。",
+    "remove": "從所有工單移除此里程碑並刪除它。工單將保留。"
+  },
   "a11y": {
     "language": "語言",
     "loading": "載入中",

@@ -1,5 +1,5 @@
 import { boardOverview } from '../../services/boards'
-import { resolveReadTranslationContext } from '../../utils/read-translation'
+import { parseUuidIdsParam, resolveReadTranslationContext } from '../../utils/read-translation'
 import { parseStatusParam } from '#layers/feedlog/shared/types/post'
 
 export default defineEventHandler(async (event) => {
@@ -10,6 +10,6 @@ export default defineEventHandler(async (event) => {
   return boardOverview(
     { db: useDB(), orgId },
     parseStatusParam(query.status),
-    { locale, translate },
+    { locale, translate, milestone: parseUuidIdsParam(query.milestone, 100) },
   )
 })

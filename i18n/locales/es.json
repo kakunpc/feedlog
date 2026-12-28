@@ -1,4 +1,17 @@
 {
+  "milestone": {
+    "palette": "Colores recomendados",
+    "added": "Se añadió el hito «{name}»",
+    "removed": "Se quitó el hito «{name}»",
+    "title": "Hitos",
+    "create": "Crear hito",
+    "color": "Color",
+    "empty": "Sin hitos",
+    "clear": "Borrar filtros",
+    "duplicate": "Ese nombre ya existe.",
+    "failed": "Inténtalo de nuevo.",
+    "remove": "Se eliminará el hito de todos los tickets. Los tickets se conservarán."
+  },
   "a11y": {
     "language": "Idioma",
     "loading": "Cargando",

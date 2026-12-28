@@ -1,4 +1,17 @@
 {
+  "milestone": {
+    "palette": "Màu đề xuất",
+    "added": "Đã thêm cột mốc “{name}”",
+    "removed": "Đã gỡ cột mốc “{name}”",
+    "title": "Cột mốc",
+    "create": "Tạo cột mốc",
+    "color": "Màu",
+    "empty": "Chưa có cột mốc",
+    "clear": "Bỏ chọn tất cả",
+    "duplicate": "Tên này đã được sử dụng.",
+    "failed": "Vui lòng thử lại.",
+    "remove": "Cột mốc sẽ bị xóa khỏi tất cả các phiếu. Các phiếu vẫn được giữ lại."
+  },
   "a11y": {
     "language": "Ngôn ngữ",
     "loading": "Đang tải",

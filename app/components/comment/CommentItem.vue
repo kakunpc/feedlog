@@ -32,7 +32,7 @@ function initials(name?: string | null) {
 const isMergedPost = computed(() => props.comment.type === 'mergedPost')
 const isStatusChange = computed(() => props.comment.type === 'statusChange')
 const isAssigneeChange = computed(() => props.comment.type === 'assigneeChange')
-const isAuditLog = computed(() => isStatusChange.value || isAssigneeChange.value)
+const isAuditLog = computed(() => isStatusChange.value || isAssigneeChange.value || props.comment.type === 'milestoneChange')
 
 const hasMoreChildren = computed(() => {
   const c = props.comment
@@ -92,6 +92,11 @@ const commentTranslating = computed(() =>
 )
 
 const auditLogText = computed(() => {
+  if (props.comment.type === 'milestoneChange') {
+    const { milestoneName, assigned } = props.comment.metadata ?? {}
+    if (!milestoneName || typeof assigned !== 'boolean') return props.comment.content
+    return t(assigned ? 'milestone.added' : 'milestone.removed', { name: milestoneName })
+  }
   if (isStatusChange.value) {
     const from = props.comment.metadata?.fromStatus
     const to = props.comment.metadata?.toStatus
@@ -146,7 +151,7 @@ async function handleDelete() {
       {{ initials(comment.author?.name) }}
     </div>
     <span class="shrink-0 font-bold">{{ comment.author?.name ?? $t('common.anonymous') }}</span>
-    <span class="font-medium">{{ auditLogText }}</span>
+    <span class="min-w-0 break-words font-medium">{{ auditLogText }}</span>
     <span class="ml-auto shrink-0 text-xs text-muted-foreground">{{ timeAgo(comment.createdAt) }}</span>
   </div>
 
