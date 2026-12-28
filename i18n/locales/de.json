@@ -1,5 +1,7 @@
 {
   "milestone": {
+    "added": "Meilenstein „{name}“ hinzugefügt",
+    "removed": "Meilenstein „{name}“ entfernt",
     "title": "Meilensteine",
     "create": "Meilenstein erstellen",
     "color": "Farbe",

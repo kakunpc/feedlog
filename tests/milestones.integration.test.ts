@@ -47,7 +47,22 @@ test('multiple milestones, scoped queries, color changes and deletion', { skip: 
   assert.ok(excluded.data.some((p: { id: string }) => p.id === other.id))
   await api(path + '/' + a.id, { name: 'Release', color: '#ffffff' }, 'PATCH')
   assert.equal((await assign(b.id, false))[0].color, '#FFFFFF')
+  await assign(b.id, false)
   await api(path + '/' + a.id, undefined, 'DELETE')
-  assert.equal((await api('posts/' + post.slug)).milestones?.length ?? 0, 0)
+  const detail = await api('posts/' + post.slug)
+  assert.equal(detail.milestones?.length ?? 0, 0)
+  assert.equal(detail.commentCount, 4)
+  const history = await api(`posts/${post.id}/comments?sort=oldest`)
+  assert.equal(history.data.length, 4)
+  for (const [index, item] of history.data.entries()) {
+    assert.equal(item.type, 'milestoneChange')
+    assert.equal(item.author.name, 'Test Admin')
+    assert.deepEqual(item.metadata, {
+      milestoneId: [a.id, b.id, b.id, a.id][index],
+      milestoneName: [first.name, b.name, b.name, 'Release'][index],
+      assigned: index < 2,
+    })
+  }
+  assert.equal((await api('posts/' + other.slug)).commentCount, 0)
   await api(path + '/' + b.id, undefined, 'DELETE')
 })

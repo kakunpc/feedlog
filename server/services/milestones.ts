@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, ne } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { z } from 'zod/v4'
-import { milestone, postMilestone } from '../db/schemas'
+import { comment, milestone, post, postMilestone } from '../db/schemas'
 import { contentError, type ContentContext, type ContentReader, requireModerator } from './content-context'
 import { lockFeedback } from './feedback-lock'
 import { feedbackRecord } from './feedback'
@@ -44,6 +44,34 @@ export async function saveMilestone(ctx: ContentContext, input: z.infer<typeof m
   return item
 }
 
+async function recordChanges(ctx: ContentContext, postIds: string[], item: Milestone, assigned: boolean) {
+  // Snapshot the name so history survives a rename or deletion.
+  const content = `マイルストーン「${item.name}」を${assigned ? '追加' : '解除'}`
+  const metadata = { milestoneId: item.id, milestoneName: item.name, assigned }
+  for (let i = 0; i < postIds.length; i += 500) {
+    const ids = postIds.slice(i, i + 500)
+    await ctx.db.insert(comment).values(ids.map(postId => ({
+      postId, authorId: ctx.userId, type: 'milestoneChange', content, metadata,
+    })))
+    await ctx.db.update(post).set({ commentCount: sql`${post.commentCount} + 1` })
+      .where(and(eq(post.orgId, ctx.orgId), inArray(post.id, ids)))
+  }
+}
+
+export async function deleteMilestone(ctx: ContentContext, id: string) {
+  requireModerator(ctx)
+  await lockFeedback(ctx)
+  const scope = and(eq(milestone.orgId, ctx.orgId), eq(milestone.id, id))
+  const [item] = await ctx.db.select(fields).from(milestone).where(scope).for('update')
+  if (!item) throw contentError(404, 'Milestone not found')
+  const linked = await ctx.db.select({ id: post.id }).from(postMilestone)
+    .innerJoin(post, eq(post.id, postMilestone.postId))
+    .where(and(eq(post.orgId, ctx.orgId), eq(postMilestone.milestoneId, id)))
+  await ctx.db.delete(milestone).where(scope)
+  await recordChanges(ctx, linked.map(row => row.id), item, false)
+  return { id }
+}
+
 export async function setPostMilestone(ctx: ContentContext, postId: string, milestoneId: string, assigned: boolean) {
   requireModerator(ctx)
   await lockFeedback(ctx)
@@ -51,7 +79,9 @@ export async function setPostMilestone(ctx: ContentContext, postId: string, mile
   const [item] = await ctx.db.select(fields).from(milestone)
     .where(and(eq(milestone.orgId, ctx.orgId), eq(milestone.id, milestoneId))).for('share')
   if (!item) throw contentError(404, 'Milestone not found')
-  if (assigned) await ctx.db.insert(postMilestone).values({ postId, milestoneId }).onConflictDoNothing()
-  else await ctx.db.delete(postMilestone).where(and(eq(postMilestone.postId, postId), eq(postMilestone.milestoneId, milestoneId)))
+  const changed = assigned
+    ? await ctx.db.insert(postMilestone).values({ postId, milestoneId }).onConflictDoNothing().returning()
+    : await ctx.db.delete(postMilestone).where(and(eq(postMilestone.postId, postId), eq(postMilestone.milestoneId, milestoneId))).returning()
+  if (changed.length) await recordChanges(ctx, [postId], item, assigned)
   return (await milestonesByPost(ctx, [{ id: postId }])).get(postId) ?? []
 }

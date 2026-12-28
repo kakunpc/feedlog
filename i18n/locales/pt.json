@@ -1,5 +1,7 @@
 {
   "milestone": {
+    "added": "Marco “{name}” adicionado",
+    "removed": "Marco “{name}” removido",
     "title": "Marcos",
     "create": "Criar marco",
     "color": "Cor",

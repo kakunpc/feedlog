@@ -1,5 +1,7 @@
 {
   "milestone": {
+    "added": "Jalon « {name} » ajouté",
+    "removed": "Jalon « {name} » retiré",
     "title": "Jalons",
     "create": "Créer un jalon",
     "color": "Couleur",

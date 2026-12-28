@@ -1,5 +1,7 @@
 {
   "milestone": {
+    "added": "マイルストーン「{name}」を追加",
+    "removed": "マイルストーン「{name}」を解除",
     "title": "マイルストーン",
     "create": "新規作成",
     "color": "色",

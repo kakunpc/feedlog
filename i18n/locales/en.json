@@ -1,5 +1,7 @@
 {
   "milestone": {
+    "added": "Added milestone “{name}”",
+    "removed": "Removed milestone “{name}”",
     "title": "Milestones",
     "create": "Create milestone",
     "color": "Color",

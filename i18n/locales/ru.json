@@ -1,5 +1,7 @@
 {
   "milestone": {
+    "added": "Добавлен этап «{name}»",
+    "removed": "Снят этап «{name}»",
     "title": "Этапы",
     "create": "Создать этап",
     "color": "Цвет",

@@ -1,5 +1,7 @@
 {
   "milestone": {
+    "added": "Traguardo “{name}” aggiunto",
+    "removed": "Traguardo “{name}” rimosso",
     "title": "Traguardi",
     "create": "Crea traguardo",
     "color": "Colore",

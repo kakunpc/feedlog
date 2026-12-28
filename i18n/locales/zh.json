@@ -1,5 +1,7 @@
 {
   "milestone": {
+    "added": "添加了里程碑“{name}”",
+    "removed": "移除了里程碑“{name}”",
     "title": "里程碑",
     "create": "创建里程碑",
     "color": "颜色",

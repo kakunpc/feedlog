@@ -1,5 +1,7 @@
 {
   "milestone": {
+    "added": "마일스톤 ‘{name}’ 추가",
+    "removed": "마일스톤 ‘{name}’ 해제",
     "title": "마일스톤",
     "create": "마일스톤 만들기",
     "color": "색상",

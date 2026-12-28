@@ -74,7 +74,8 @@ async function toggleMilestone(item: Milestone) {
       body: { milestoneId: item.id, assigned: !selectedMilestones.value.includes(item.id) },
     })
     ticket.milestones = updated
-    emit('updated', { id: ticket.id, slug: ticket.slug, milestones: updated })
+    await Promise.all([store.fetchPost(ticket.slug), store.fetchComments(ticket.slug, commentSort.value)])
+    emit('updated', { id: ticket.id, slug: ticket.slug, milestones: updated, commentCount: store.getPost(ticket.slug)?.commentCount })
   } catch {
     toast.error(t('milestone.failed'))
   } finally {

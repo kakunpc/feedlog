@@ -1,5 +1,7 @@
 {
   "milestone": {
+    "added": "Đã thêm cột mốc “{name}”",
+    "removed": "Đã gỡ cột mốc “{name}”",
     "title": "Cột mốc",
     "create": "Tạo cột mốc",
     "color": "Màu",
