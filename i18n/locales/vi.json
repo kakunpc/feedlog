@@ -29,6 +29,7 @@
     "open": "Đang mở",
     "planned": "Đã lên kế hoạch",
     "in_progress": "Đang thực hiện",
+    "pending_review": "Chờ xác nhận",
     "done": "Hoàn thành",
     "cancelled": "Cancelled"
   },
@@ -273,6 +274,7 @@
         "saveFailed": "Lưu thất bại",
         "deleteFailed": "Xóa thất bại"
       },
+      "pendingReviewHint": "Công việc đã hoàn tất. Người tạo yêu cầu vui lòng kiểm tra kết quả.",
       "assignee": "Assignee"
     },
     "merge": {

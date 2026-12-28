@@ -29,6 +29,7 @@
     "open": "Ouvert",
     "planned": "Planifié",
     "in_progress": "En cours",
+    "pending_review": "À confirmer",
     "done": "Terminé",
     "cancelled": "Cancelled"
   },
@@ -273,6 +274,7 @@
         "saveFailed": "Échec de l’enregistrement",
         "deleteFailed": "Échec de la suppression"
       },
+      "pendingReviewHint": "Le travail est terminé. La personne qui a créé le ticket est invitée à vérifier le résultat.",
       "assignee": "Assignee"
     },
     "merge": {

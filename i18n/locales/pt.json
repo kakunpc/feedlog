@@ -29,6 +29,7 @@
     "open": "Aberto",
     "planned": "Planejado",
     "in_progress": "Em andamento",
+    "pending_review": "Aguardando confirmação",
     "done": "Concluído",
     "cancelled": "Cancelled"
   },
@@ -273,6 +274,7 @@
         "saveFailed": "Falha ao salvar",
         "deleteFailed": "Falha ao excluir"
       },
+      "pendingReviewHint": "O trabalho foi concluído. Quem abriu o chamado deve verificar o resultado.",
       "assignee": "Assignee"
     },
     "merge": {

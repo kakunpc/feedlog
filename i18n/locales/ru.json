@@ -29,6 +29,7 @@
     "open": "Открыто",
     "planned": "Запланировано",
     "in_progress": "В работе",
+    "pending_review": "Ожидает подтверждения",
     "done": "Выполнено",
     "cancelled": "Cancelled"
   },
@@ -273,6 +274,7 @@
         "saveFailed": "Не удалось сохранить",
         "deleteFailed": "Не удалось удалить"
       },
+      "pendingReviewHint": "Работа завершена. Автору заявки нужно проверить результат.",
       "assignee": "Assignee"
     },
     "merge": {

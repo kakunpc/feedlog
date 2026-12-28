@@ -29,6 +29,7 @@
     "open": "开放",
     "planned": "计划中",
     "in_progress": "进行中",
+    "pending_review": "待确认",
     "done": "已完成",
     "cancelled": "已取消"
   },
@@ -273,6 +274,7 @@
         "saveFailed": "保存失败",
         "deleteFailed": "删除失败"
       },
+      "pendingReviewHint": "处理已完成，请提交人确认结果。",
       "assignee": "负责人"
     },
     "merge": {

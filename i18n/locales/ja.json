@@ -29,6 +29,7 @@
     "open": "新規投稿",
     "planned": "対応予定",
     "in_progress": "対応中",
+    "pending_review": "確認中",
     "done": "完了",
     "cancelled": "中止"
   },
@@ -273,6 +274,7 @@
         "saveFailed": "保存できませんでした",
         "deleteFailed": "削除できませんでした"
       },
+      "pendingReviewHint": "対応が終わりました。チケット作成者の方は、結果をご確認ください。",
       "assignee": "対応者"
     },
     "merge": {

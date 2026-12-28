@@ -256,6 +256,7 @@ export const EMAIL_COPY: Record<LocaleCode, EmailCopy> = {
         open: 'Open',
         planned: 'Planned',
         in_progress: 'In Progress',
+        pending_review: 'Awaiting Confirmation',
         done: 'Completed',
         cancelled: 'Cancelled',
       },
@@ -394,7 +395,7 @@ export const EMAIL_COPY: Record<LocaleCode, EmailCopy> = {
       defaultSomeone: '某位用户',
       footerManages: p => `您收到此邮件是因为您管理此 ${p} 反馈板块。`,
       footerActivity: p => `您收到此邮件是因为您关注了此 ${p} 反馈板块上的动态。`,
-      statusLabels: { open: '待处理', planned: '已规划', in_progress: '进行中', done: '已完成', cancelled: '已取消' },
+      statusLabels: { open: '待处理', planned: '已规划', in_progress: '进行中', pending_review: '待确认', done: '已完成', cancelled: '已取消' },
       statusChanged: {
         subject: (label, title) => `${label} - "${title}"`,
         preheader: (title, label) => `“${title}”的状态已更新为${label}。`,
@@ -530,7 +531,7 @@ export const EMAIL_COPY: Record<LocaleCode, EmailCopy> = {
       defaultSomeone: '某位使用者',
       footerManages: p => `您會收到這封信是因為您管理此 ${p} 回饋看板。`,
       footerActivity: p => `您會收到這封信是因為您在此 ${p} 回饋看板上的互動動態。`,
-      statusLabels: { open: '開放中', planned: '已規劃', in_progress: '進行中', done: '已完成', cancelled: '已取消' },
+      statusLabels: { open: '開放中', planned: '已規劃', in_progress: '進行中', pending_review: '待確認', done: '已完成', cancelled: '已取消' },
       statusChanged: {
         subject: (label, title) => `${label} - "${title}"`,
         preheader: (title, label) => `「${title}」目前已更新為${label}。`,
@@ -666,7 +667,7 @@ export const EMAIL_COPY: Record<LocaleCode, EmailCopy> = {
       defaultSomeone: 'ユーザー',
       footerManages: p => `この ${p} ボードの管理者であるためお送りしています。`,
       footerActivity: p => `この ${p} ボードでのアクティビティに基づきお送りしています。`,
-      statusLabels: { open: '未対応', planned: '予定済み', in_progress: '進行中', done: '完了', cancelled: '中止' },
+      statusLabels: { open: '未対応', planned: '予定済み', in_progress: '進行中', pending_review: '確認中', done: '完了', cancelled: '中止' },
       statusChanged: {
         subject: (label, title) => `${label} - "${title}"`,
         preheader: (title, label) => `「${title}」が「${label}」になりました。`,
@@ -802,7 +803,7 @@ export const EMAIL_COPY: Record<LocaleCode, EmailCopy> = {
       defaultSomeone: '사용자',
       footerManages: p => `이 ${p} 보드의 관리자이므로 이 알림을 받으셨습니다.`,
       footerActivity: p => `이 ${p} 보드에서의 활동 때문에 이 알림을 받으셨습니다.`,
-      statusLabels: { open: '접수됨', planned: '계획됨', in_progress: '진행 중', done: '완료됨', cancelled: '취소됨' },
+      statusLabels: { open: '접수됨', planned: '계획됨', in_progress: '진행 중', pending_review: '확인 대기', done: '완료됨', cancelled: '취소됨' },
       statusChanged: {
         subject: (label, title) => `${label} - "${title}"`,
         preheader: (title, label) => `"${title}" 상태가 ${label}(으)로 변경되었습니다.`,
@@ -942,7 +943,7 @@ export const EMAIL_COPY: Record<LocaleCode, EmailCopy> = {
       defaultSomeone: 'Alguien',
       footerManages: p => `Recibes este correo porque administras este tablero de ${p}.`,
       footerActivity: p => `Recibes este correo por tu actividad en este tablero de ${p}.`,
-      statusLabels: { open: 'Abierto', planned: 'Planeado', in_progress: 'En progreso', done: 'Completado', cancelled: 'Cancelado' },
+      statusLabels: { open: 'Abierto', planned: 'Planeado', in_progress: 'En progreso', pending_review: 'Por confirmar', done: 'Completado', cancelled: 'Cancelado' },
       statusChanged: {
         subject: (label, title) => `${label} - "${title}"`,
         preheader: (title, label) => `"${title}" ahora está en estado ${label}.`,
@@ -1082,7 +1083,7 @@ export const EMAIL_COPY: Record<LocaleCode, EmailCopy> = {
       defaultSomeone: 'Quelqu’un',
       footerManages: p => `Vous recevez ceci car vous gérez ce tableau ${p}.`,
       footerActivity: p => `Vous recevez ceci en raison de votre activité sur ce tableau ${p}.`,
-      statusLabels: { open: 'Ouvert', planned: 'Planifié', in_progress: 'En cours', done: 'Terminé', cancelled: 'Annulé' },
+      statusLabels: { open: 'Ouvert', planned: 'Planifié', in_progress: 'En cours', pending_review: 'À confirmer', done: 'Terminé', cancelled: 'Annulé' },
       statusChanged: {
         subject: (label, title) => `${label} - "${title}"`,
         preheader: (title, label) => `« ${title} » est désormais ${label}.`,
@@ -1222,7 +1223,7 @@ export const EMAIL_COPY: Record<LocaleCode, EmailCopy> = {
       defaultSomeone: 'Jemand',
       footerManages: p => `Sie erhalten dies, weil Sie dieses ${p}-Board verwalten.`,
       footerActivity: p => `Sie erhalten dies aufgrund Ihrer Aktivität in diesem ${p}-Board.`,
-      statusLabels: { open: 'Offen', planned: 'Geplant', in_progress: 'In Arbeit', done: 'Abgeschlossen', cancelled: 'Abgebrochen' },
+      statusLabels: { open: 'Offen', planned: 'Geplant', in_progress: 'In Arbeit', pending_review: 'Bestätigung ausstehend', done: 'Abgeschlossen', cancelled: 'Abgebrochen' },
       statusChanged: {
         subject: (label, title) => `${label} - "${title}"`,
         preheader: (title, label) => `„${title}“ hat jetzt den Status ${label}.`,
@@ -1362,7 +1363,7 @@ export const EMAIL_COPY: Record<LocaleCode, EmailCopy> = {
       defaultSomeone: 'Alguém',
       footerManages: p => `Você recebeu isto porque gerencia este quadro do ${p}.`,
       footerActivity: p => `Você recebeu isto por causa da sua atividade neste quadro do ${p}.`,
-      statusLabels: { open: 'Aberto', planned: 'Planejado', in_progress: 'Em andamento', done: 'Concluído', cancelled: 'Cancelado' },
+      statusLabels: { open: 'Aberto', planned: 'Planejado', in_progress: 'Em andamento', pending_review: 'Aguardando confirmação', done: 'Concluído', cancelled: 'Cancelado' },
       statusChanged: {
         subject: (label, title) => `${label} - "${title}"`,
         preheader: (title, label) => `"${title}" agora está como ${label}.`,
@@ -1502,7 +1503,7 @@ export const EMAIL_COPY: Record<LocaleCode, EmailCopy> = {
       defaultSomeone: 'Пользователь',
       footerManages: p => `Вы получили это письмо, так как управляете доской ${p}.`,
       footerActivity: p => `Вы получили это письмо в связи с вашей активностью на доске ${p}.`,
-      statusLabels: { open: 'Открыто', planned: 'Запланировано', in_progress: 'В работе', done: 'Выполнено', cancelled: 'Отменено' },
+      statusLabels: { open: 'Открыто', planned: 'Запланировано', in_progress: 'В работе', pending_review: 'Ожидает подтверждения', done: 'Выполнено', cancelled: 'Отменено' },
       statusChanged: {
         subject: (label, title) => `${label} - "${title}"`,
         preheader: (title, label) => `Статус «${title}» теперь: ${label}.`,
@@ -1642,7 +1643,7 @@ export const EMAIL_COPY: Record<LocaleCode, EmailCopy> = {
       defaultSomeone: 'Qualcuno',
       footerManages: p => `Ricevi questa email perché gestisci questa bacheca di ${p}.`,
       footerActivity: p => `Ricevi questa email per la tua attività su questa bacheca di ${p}.`,
-      statusLabels: { open: 'Aperto', planned: 'Pianificato', in_progress: 'In corso', done: 'Completato', cancelled: 'Annullato' },
+      statusLabels: { open: 'Aperto', planned: 'Pianificato', in_progress: 'In corso', pending_review: 'Da confermare', done: 'Completato', cancelled: 'Annullato' },
       statusChanged: {
         subject: (label, title) => `${label} - "${title}"`,
         preheader: (title, label) => `"${title}" ora è ${label}.`,
@@ -1782,7 +1783,7 @@ export const EMAIL_COPY: Record<LocaleCode, EmailCopy> = {
       defaultSomeone: 'Ai đó',
       footerManages: p => `Bạn nhận được email này vì bạn quản lý bảng ${p} này.`,
       footerActivity: p => `Bạn nhận được email này do hoạt động của bạn trên bảng ${p} này.`,
-      statusLabels: { open: 'Đang mở', planned: 'Đã lên kế hoạch', in_progress: 'Đang thực hiện', done: 'Hoàn thành', cancelled: 'Đã hủy' },
+      statusLabels: { open: 'Đang mở', planned: 'Đã lên kế hoạch', in_progress: 'Đang thực hiện', pending_review: 'Chờ xác nhận', done: 'Hoàn thành', cancelled: 'Đã hủy' },
       statusChanged: {
         subject: (label, title) => `${label} - "${title}"`,
         preheader: (title, label) => `"${title}" hiện ở trạng thái ${label}.`,
