@@ -1,3 +1,5 @@
+import { milestonesByPost } from '../../services/milestones'
+import { parseUuidIdsParam } from '../../utils/read-translation'
 import { eq, and, inArray, sql } from 'drizzle-orm'
 import { post, postSearch, user, vote } from '#layers/feedlog/server/db/schemas'
 import { parseStatusParam } from '#layers/feedlog/shared/types/post'
@@ -18,7 +20,7 @@ export default defineEventHandler(async (event) => {
   const session = await getUserSession(event)
   const query = getQuery(event)
   const orgId = event.context.orgId!
-  const filter = { orgId, status: parseStatusParam(query.status), merged: 'canonical_only' as const }
+  const filter = { orgId, milestone: parseUuidIdsParam(query.milestone, 100), status: parseStatusParam(query.status), merged: 'canonical_only' as const }
 
   const q = ((query.q as string | undefined) ?? '').trim()
   if (!q) return { data: [] as PostListItem[] }
@@ -76,8 +78,10 @@ export default defineEventHandler(async (event) => {
     votedPostIds = new Set(votes.map(v => v.postId))
   }
 
+  const tags = await milestonesByPost({ db, orgId }, rows)
   const data: PostListItem[] = rows.map(r => ({
     id: r.id,
+    milestones: tags.get(r.id),
     slug: r.slug,
     title: r.title,
     excerpt: r.excerpt,

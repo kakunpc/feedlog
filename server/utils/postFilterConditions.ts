@@ -1,4 +1,5 @@
-import { and, eq, gte, inArray, isNotNull, isNull, lt, notInArray, or, type SQL } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { parseUuidIdsParam } from './read-translation'
 import { post } from '#layers/feedlog/server/db/schemas'
 
 // Filter conditions shared by the three post query paths: the admin list, the
@@ -8,6 +9,8 @@ const NO_BOARD = 'none'
 
 export interface PostFilter {
   orgId: string
+  milestone?: string[]
+  milestoneNot?: string[]
   status?: string[]
   statusNot?: string[]
   boardId?: string[]
@@ -38,6 +41,8 @@ export function parsePostFilter(query: Record<string, unknown>, orgId: string): 
 
   return {
     orgId,
+    milestone: parseUuidIdsParam(query.milestone, 100),
+    milestoneNot: parseUuidIdsParam(query['milestone!'], 100),
     status: statusNot ? undefined : list(query.status),
     statusNot,
     boardId: boardIdNot ? undefined : list(query.boardId),
@@ -78,6 +83,14 @@ export function postFilterConditions(f: PostFilter): SQL[] {
 
   if (f.status?.length) conditions.push(inArray(post.status, f.status))
   if (f.statusNot?.length) conditions.push(notInArray(post.status, f.statusNot))
+
+  // Use a semi-join so a ticket matching two selections counts only once.
+  const matches = (ids: string[]) => sql`EXISTS (
+    SELECT 1 FROM post_milestone pm JOIN milestone m ON m.id = pm.milestone_id
+    WHERE pm.post_id = ${post.id} AND m.org_id = ${f.orgId} AND m.id IN ${ids}
+  )`
+  if (f.milestoneNot?.length) conditions.push(sql`NOT ${matches(f.milestoneNot)}`)
+  else if (f.milestone?.length) conditions.push(matches(f.milestone))
 
   const board = boardCondition(f)
   if (board) conditions.push(board)

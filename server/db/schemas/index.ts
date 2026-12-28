@@ -319,3 +319,18 @@ export * from './scheduler'
 export * from './oauth'
 export * from './content-chunk'
 export * from './translation'
+
+export const milestone = pgTable('milestone', {
+  id: uuid().primaryKey().$defaultFn(() => uuidv7()),
+  orgId: text('org_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  name: varchar({ length: 80 }).notNull(),
+  color: varchar({ length: 7 }).notNull(),
+}, t => [uniqueIndex('milestone_org_name').on(t.orgId, t.name)])
+
+export const postMilestone = pgTable('post_milestone', {
+  postId: uuid('post_id').notNull().references(() => post.id, { onDelete: 'cascade' }),
+  milestoneId: uuid('milestone_id').notNull().references(() => milestone.id, { onDelete: 'cascade' }),
+}, t => [
+  primaryKey({ columns: [t.postId, t.milestoneId] }),
+  index('post_milestone_lookup').on(t.milestoneId, t.postId),
+])

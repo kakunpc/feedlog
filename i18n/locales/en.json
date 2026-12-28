@@ -1,4 +1,14 @@
 {
+  "milestone": {
+    "title": "Milestones",
+    "create": "Create milestone",
+    "color": "Color",
+    "empty": "No milestones yet",
+    "clear": "Clear all",
+    "duplicate": "This name is already in use.",
+    "failed": "Please try again.",
+    "remove": "This removes the milestone from all tickets. The tickets will be kept."
+  },
   "a11y": {
     "language": "Language",
     "loading": "Loading",

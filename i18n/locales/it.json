@@ -1,4 +1,14 @@
 {
+  "milestone": {
+    "title": "Traguardi",
+    "create": "Crea traguardo",
+    "color": "Colore",
+    "empty": "Nessun traguardo",
+    "clear": "Deseleziona tutto",
+    "duplicate": "Nome già utilizzato.",
+    "failed": "Riprova.",
+    "remove": "Il traguardo verrà rimosso da tutti i ticket. I ticket verranno conservati."
+  },
   "a11y": {
     "language": "Lingua",
     "loading": "Caricamento",

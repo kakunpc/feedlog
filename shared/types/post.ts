@@ -87,7 +87,14 @@ export interface LocalizedFeedbackTranslation {
 }
 
 // List item (without content)
+export interface Milestone {
+  id: string
+  name: string
+  color: string
+}
+
 export interface PostListItem {
+  milestones?: Milestone[]
   id: string
   slug: string
   title: string
@@ -105,6 +112,7 @@ export interface PostListItem {
 
 // Detail (includes content, excludes excerpt)
 export interface PostDetail {
+  milestones?: Milestone[]
   sourceConversationId?: string | null
   sourceConversationTitle?: string | null
   id: string

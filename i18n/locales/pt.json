@@ -1,4 +1,14 @@
 {
+  "milestone": {
+    "title": "Marcos",
+    "create": "Criar marco",
+    "color": "Cor",
+    "empty": "Nenhum marco",
+    "clear": "Limpar tudo",
+    "duplicate": "Este nome já existe.",
+    "failed": "Tente novamente.",
+    "remove": "O marco será removido de todos os chamados. Os chamados serão mantidos."
+  },
   "a11y": {
     "language": "Idioma",
     "loading": "Carregando",

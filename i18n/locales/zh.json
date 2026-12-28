@@ -1,4 +1,14 @@
 {
+  "milestone": {
+    "title": "里程碑",
+    "create": "创建里程碑",
+    "color": "颜色",
+    "empty": "暂无里程碑",
+    "clear": "全部清除",
+    "duplicate": "此名称已存在",
+    "failed": "操作失败，请重试。",
+    "remove": "从所有工单中移除此里程碑并删除它。工单将保留。"
+  },
   "a11y": {
     "language": "语言",
     "loading": "加载中",

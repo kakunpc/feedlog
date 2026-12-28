@@ -40,11 +40,11 @@ export const boardFields = {
 }
 // Both dashboard counts and paginated board summaries exclude merged children.
 const boardFeedbackCount = sql<number>`count(${post.id})::int`
-export async function listBoards(context: ContentReader, input?: CursorPageInput, statuses?: string[]) {
+export async function listBoards(context: ContentReader, input?: CursorPageInput, statuses?: string[], milestone?: string[]) {
   const scope = { kind: 'boards', organizationId: context.orgId, filter: statuses?.length ? { status: statuses } : {}, sort: 'position', ascending: true }
   const page = input ? await cursorPage(input, scope, board.position, board.id, true, true) : undefined
   const query = context.db.select({ ...boardFields, feedbackCount: boardFeedbackCount, cursorKey: board.position }).from(board)
-    .leftJoin(post, and(eq(post.boardId, board.id), ...postFilterConditions({ orgId: context.orgId, status: statuses })))
+    .leftJoin(post, and(eq(post.boardId, board.id), ...postFilterConditions({ orgId: context.orgId, status: statuses, milestone })))
     .where(and(eq(board.orgId, context.orgId), page?.after)).groupBy(board.id).orderBy(asc(board.position), asc(board.id))
   const rows = await (input ? query.limit(input.limit + 1) : query)
   return page ? page.finish(rows) : { items: rows.map(({ cursorKey: _key, ...row }) => row), nextCursor: null }
@@ -52,11 +52,12 @@ export async function listBoards(context: ContentReader, input?: CursorPageInput
 export async function boardOverview(
   context: ContentReader,
   statuses?: string[],
-  options?: { locale?: string; translate?: { allowTranslate: boolean; glossary: string[] } },
+  options?: { milestone?: string[]; locale?: string; translate?: { allowTranslate: boolean; glossary: string[] } },
 ) {
+  const milestone = options?.milestone
   const [page, totals] = await Promise.all([
-    listBoards(context, undefined, statuses),
-    context.db.select({ count: sql<number>`count(*)::int` }).from(post).where(and(...postFilterConditions({ orgId: context.orgId, status: statuses }))),
+    listBoards(context, undefined, statuses, milestone),
+    context.db.select({ count: sql<number>`count(*)::int` }).from(post).where(and(...postFilterConditions({ orgId: context.orgId, status: statuses, milestone }))),
   ])
   const targetLocale = normalizeLocale(options?.locale)
   let translatedMap = new Map<string, { sourceLocale: string | null; payload: { title?: string; content?: string } }>()

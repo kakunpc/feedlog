@@ -12,6 +12,7 @@ export type PostUpdatedEvent = {
   excerpt?: string
   status?: string
   boardId?: string | null
+  milestones?: Milestone[]
   assigneeId?: string | null
   commentCount?: number
   voteCount?: number
@@ -58,6 +59,28 @@ const canOpenCommentBox = computed(() => isPostAuthor.value || mayAct('allowComm
 // Permissions
 const postAuthorId = computed(() => post.value?.author?.id)
 const { canEdit: canEditPost, canDelete: canDeletePost, isOrgManager, showMenu: showPostMenu } = usePermission(postAuthorId, 'post')
+
+const { data: milestones } = useFetch<Milestone[]>('/api/milestones')
+const savingMilestone = ref(false)
+const selectedMilestones = computed(() => post.value?.milestones?.map(m => m.id) ?? [])
+
+async function toggleMilestone(item: Milestone) {
+  const ticket = post.value
+  if (!ticket || savingMilestone.value || !isOrgManager.value) return
+  savingMilestone.value = true
+  try {
+    const updated = await useApiFetch<Milestone[]>(`/api/admin/posts/${ticket.id}/milestones`, {
+      method: 'PATCH',
+      body: { milestoneId: item.id, assigned: !selectedMilestones.value.includes(item.id) },
+    })
+    ticket.milestones = updated
+    emit('updated', { id: ticket.id, slug: ticket.slug, milestones: updated })
+  } catch {
+    toast.error(t('milestone.failed'))
+  } finally {
+    savingMilestone.value = false
+  }
+}
 
 interface AssigneeOption {
   id: string
@@ -644,6 +667,16 @@ async function handleShare() {
           <p v-if="post.status === 'pending_review'" class="mt-2 text-xs leading-relaxed text-muted-foreground">
             {{ $t('post.detail.pendingReviewHint') }}
           </p>
+        </div>
+        <div v-if="post.milestones?.length || (isOrgManager && milestones?.length)">
+          <MilestonePicker
+            v-if="isOrgManager && milestones?.length" :items="milestones"
+            :selected="selectedMilestones" :busy="savingMilestone" @toggle="toggleMilestone"
+          />
+          <h4 v-else class="text-xs font-bold text-muted-foreground">{{ $t('milestone.title') }}</h4>
+          <div class="mt-2 flex flex-wrap gap-1">
+            <MilestoneBadge v-for="item in post.milestones" :key="item.id" :item="item" />
+          </div>
         </div>
         <!-- Assignee: visible to everyone, editable by managers and owners. -->
         <div v-if="!isMerged">

@@ -1,3 +1,4 @@
+import { milestonesByPost } from './milestones'
 import { ROADMAP_STATUSES } from '../../shared/types/post'
 import { timestampCursorKey } from './query-pagination'
 import { feedbackSummaryFields } from './feedback-queries'
@@ -69,7 +70,7 @@ async function hydratePostTranslations(
 
 export async function listPublicFeedback(
   context: ContentReader,
-  input: { boardId?: string; status?: string[]; sort: string; order: string; cursor?: string; pageSize: number; locale?: string; ids?: string[]; translate?: ReadTranslateControl },
+  input: { milestone?: string[]; boardId?: string; status?: string[]; sort: string; order: string; cursor?: string; pageSize: number; locale?: string; ids?: string[]; translate?: ReadTranslateControl },
   viewerId?: string,
 ) {
   const { db, orgId } = context
@@ -77,7 +78,7 @@ export async function listPublicFeedback(
   // Default: exclude merged posts
   const conditions = ids?.length
     ? postFilterConditions({ orgId })
-    : postFilterConditions({ orgId, boardId: boardId ? [boardId] : undefined, status })
+    : postFilterConditions({ orgId, milestone: input.milestone, boardId: boardId ? [boardId] : undefined, status })
 
   if (ids?.length) {
     conditions.push(inArray(post.id, ids))
@@ -145,12 +146,16 @@ export async function listPublicFeedback(
   const items = hasMore ? result.slice(0, pageSize) : result
 
   const targetLocale = normalizeLocale(input.locale)
-  const cachedTranslations = await hydratePostTranslations(db, orgId, items, targetLocale, translate)
+  const [cachedTranslations, tags] = await Promise.all([
+    hydratePostTranslations(db, orgId, items, targetLocale, translate),
+    milestonesByPost(context, items),
+  ])
 
   const data: PostListItem[] = items.map((r) => {
     const cached = cachedTranslations.get(r.id)
     return {
       id: r.id,
+      milestones: tags.get(r.id),
       slug: r.slug,
       title: r.title,
       excerpt: r.excerpt,
@@ -291,6 +296,7 @@ export async function getFeedbackDetail(context: ContentReader, slug: string, vi
   return {
     id: row.id,
     ...(canReadInbox ? { sourceConversationId: row.sourceConversationId, sourceConversationTitle } : {}),
+    milestones: (await milestonesByPost(context, [row])).get(row.id),
     assigneeId: row.assigneeId,
     assignee: assignee ?? null,
     slug: row.slug,
@@ -376,13 +382,17 @@ export async function listManagementFeedback(context: ContentReader, input: { fi
     .offset(ids?.length ? 0 : offset)
 
   const targetLocale = normalizeLocale(locale)
-  const cachedTranslations = await hydratePostTranslations(db, orgId, rows, targetLocale, translate)
+  const [cachedTranslations, tags] = await Promise.all([
+    hydratePostTranslations(db, orgId, rows, targetLocale, translate),
+    milestonesByPost(context, rows),
+  ])
 
   return {
     data: rows.map((r) => {
       const cached = cachedTranslations.get(r.id)
       return {
         id: r.id,
+        milestones: tags.get(r.id),
         slug: r.slug,
         title: r.title,
         excerpt: r.excerpt,

@@ -59,6 +59,21 @@ const sortBy = ref<'top' | 'recent'>('recent')
 // `?s=` mirrors `?b=`: the default view carries no param, so a bare board URL is
 // the default and every other selection is a shareable link. Unrecognised values
 // fall back to the default rather than emptying the board.
+const { data: milestones } = await useFetch<Milestone[]>('/api/milestones')
+const selectedMilestones = computed(() => {
+  const ids = new Set(String(route.query.milestone ?? '').split(','))
+  return (milestones.value ?? []).filter(m => ids.has(m.id))
+})
+const milestoneParam = computed(() => selectedMilestones.value.map(m => m.id).join(',') || undefined)
+
+function toggleMilestone(item?: Milestone) {
+  const ids = new Set(selectedMilestones.value.map(m => m.id))
+  if (!item) ids.clear()
+  else if (ids.has(item.id)) ids.delete(item.id)
+  else ids.add(item.id)
+  router.push({ query: { ...route.query, milestone: [...ids].join(',') || undefined } })
+}
+
 const STATUS_FILTERS = new Set<string>(['active', 'all', ...POST_STATUSES])
 const statusFilter = computed<BoardStatusFilter>(() => {
   const raw = (route.query.s as string) || ''
@@ -78,7 +93,7 @@ let countSequence = 0
 async function refreshBoardCounts() {
   const current = ++countSequence
   const result = await useApiFetch<{ data: BoardItem[]; totalPostCount: number }>('/api/boards', {
-    query: { status: statusList.value?.join(',') || undefined, locale: locale.value },
+    query: { milestone: milestoneParam.value, status: statusList.value?.join(',') || undefined, locale: locale.value },
   })
   if (current !== countSequence) return
   boards.value = result.data
@@ -105,6 +120,7 @@ async function fetchPosts(cursor?: string) {
   const data = await useApiFetch<CursorPaginatedList<PostListItem>>('/api/posts', {
     query: {
       boardId: activeBoardId.value || undefined,
+      milestone: milestoneParam.value,
       status: statusList.value?.join(',') || undefined,
       sort: sort.value,
       pageSize: 10,
@@ -165,7 +181,7 @@ async function refreshPosts() {
   try {
     const result: { data: PostListItem[]; pagination?: { nextCursor: string | null } } = q
       ? await useApiFetch<{ data: PostListItem[] }>('/api/posts/search', {
-          query: { q, status: statusList.value?.join(',') || undefined },
+          query: { q, milestone: milestoneParam.value, status: statusList.value?.join(',') || undefined },
         })
       : await fetchPosts()
     if (current !== postSequence) return
@@ -182,7 +198,7 @@ async function refreshPosts() {
 }
 
 watch(activeBoardId, () => refreshPosts())
-watch(statusFilter, async () => {
+watch([statusFilter, milestoneParam], async () => {
   await Promise.all([refreshBoardCounts(), refreshPosts()])
 })
 watch(sort, async () => {
@@ -293,6 +309,10 @@ function onPostUpdated(updated: PostUpdatedEvent) {
   const idx = posts.value.findIndex(p => p.id === updated.id)
   if (idx === -1) return
 
+  if (updated.milestones && milestoneParam.value) {
+    void Promise.all([refreshBoardCounts(), refreshPosts()])
+    return
+  }
   const previous = posts.value[idx]!
   if ((updated.boardId !== undefined && updated.boardId !== previous.boardId)
     || (updated.status !== undefined && updated.status !== previous.status)) {
@@ -468,6 +488,15 @@ async function handleVote(post: PostListItem) {
       @new-request="openSubmit()"
     />
 
+    <div v-if="milestones?.length" class="flex flex-wrap items-center gap-2">
+      <MilestonePicker :items="milestones" :selected="selectedMilestones.map(m => m.id)" @toggle="toggleMilestone" />
+      <button v-for="item in selectedMilestones" :key="item.id" class="inline-flex max-w-full items-center gap-1" @click="toggleMilestone(item)">
+        <MilestoneBadge :item="item" />
+        <Icon name="lucide:x" size="14" />
+      </button>
+      <button v-if="selectedMilestones.length" class="text-xs text-muted-foreground hover:underline" @click="toggleMilestone()">{{ $t('milestone.clear') }}</button>
+    </div>
+
     <!-- Post list with loading state -->
     <div :class="{ 'opacity-50 pointer-events-none': fetchingPosts || searching }" class="transition-opacity duration-200">
 
@@ -527,6 +556,9 @@ async function handleVote(post: PostListItem) {
 
         <!-- Card content -->
         <div class="flex-1 flex flex-col justify-center min-w-0 py-1">
+          <div v-if="p.milestones?.length" class="mb-1 flex flex-wrap gap-1">
+            <MilestoneBadge v-for="item in p.milestones" :key="item.id" :item="item" />
+          </div>
           <!-- Status badge + Board -->
           <div class="flex items-center gap-2 mb-1">
             <span
