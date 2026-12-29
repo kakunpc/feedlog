@@ -1,5 +1,6 @@
 {
   "milestone": {
+    "unassigned": "Без этапа",
     "palette": "Рекомендуемые цвета",
     "added": "Добавлен этап «{name}»",
     "removed": "Снят этап «{name}»",

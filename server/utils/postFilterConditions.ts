@@ -28,6 +28,12 @@ function list(v: unknown): string[] | undefined {
   return items.length ? items : undefined
 }
 
+export function parseMilestoneFilter(raw: unknown): string[] {
+  const values = Array.isArray(raw) ? raw : [raw]
+  if (values.some(v => list(v)?.includes('none'))) return ['none']
+  return parseUuidIdsParam(raw, 100)
+}
+
 function date(v: unknown): Date | undefined {
   if (typeof v !== 'string' || !v) return undefined
   const d = new Date(v)
@@ -41,8 +47,8 @@ export function parsePostFilter(query: Record<string, unknown>, orgId: string): 
 
   return {
     orgId,
-    milestone: parseUuidIdsParam(query.milestone, 100),
-    milestoneNot: parseUuidIdsParam(query['milestone!'], 100),
+    milestone: parseMilestoneFilter(query.milestone),
+    milestoneNot: parseMilestoneFilter(query['milestone!']),
     status: statusNot ? undefined : list(query.status),
     statusNot,
     boardId: boardIdNot ? undefined : list(query.boardId),
@@ -85,10 +91,15 @@ export function postFilterConditions(f: PostFilter): SQL[] {
   if (f.statusNot?.length) conditions.push(notInArray(post.status, f.statusNot))
 
   // Use a semi-join so a ticket matching two selections counts only once.
-  const matches = (ids: string[]) => sql`EXISTS (
-    SELECT 1 FROM post_milestone pm JOIN milestone m ON m.id = pm.milestone_id
-    WHERE pm.post_id = ${post.id} AND m.org_id = ${f.orgId} AND m.id IN ${ids}
-  )`
+  const matches = (ids: string[]) => {
+    const unassigned = ids.includes('none')
+    const exists = sql`EXISTS (
+      SELECT 1 FROM post_milestone pm JOIN milestone m ON m.id = pm.milestone_id
+      WHERE pm.post_id = ${post.id} AND m.org_id = ${f.orgId}
+      ${unassigned ? sql.empty() : sql`AND m.id IN ${ids}`}
+    )`
+    return unassigned ? sql`NOT ${exists}` : exists
+  }
   if (f.milestoneNot?.length) conditions.push(sql`NOT ${matches(f.milestoneNot)}`)
   else if (f.milestone?.length) conditions.push(matches(f.milestone))
 

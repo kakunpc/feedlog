@@ -1,5 +1,6 @@
+import { parseMilestoneFilter } from '../../utils/postFilterConditions'
 import { boardOverview } from '../../services/boards'
-import { parseUuidIdsParam, resolveReadTranslationContext } from '../../utils/read-translation'
+import { resolveReadTranslationContext } from '../../utils/read-translation'
 import { parseStatusParam } from '#layers/feedlog/shared/types/post'
 
 export default defineEventHandler(async (event) => {
@@ -10,6 +11,6 @@ export default defineEventHandler(async (event) => {
   return boardOverview(
     { db: useDB(), orgId },
     parseStatusParam(query.status),
-    { locale, translate, milestone: parseUuidIdsParam(query.milestone, 100) },
+    { locale, translate, milestone: parseMilestoneFilter(query.milestone) },
   )
 })

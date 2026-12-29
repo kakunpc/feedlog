@@ -42,6 +42,16 @@ test('multiple milestones, scoped queries, color changes and deletion', { skip: 
     }
   }
   assert.equal((await api('boards?' + query)).totalPostCount, 1)
+  for (const base of ['posts', 'admin/posts']) {
+    for (const url of [base + '?milestone=none&status=open', base + '/search?q=Milestone&milestone=none']) {
+      const { data } = await api(url)
+      assert.ok(data.some((p: { id: string }) => p.id === other.id))
+      assert.ok(data.every((p: { id: string, milestones?: unknown[] }) => p.id !== post.id && !p.milestones?.length))
+    }
+  }
+  const assigned = await api('admin/posts?milestone!=none')
+  assert.deepEqual(assigned.data.map((p: { id: string }) => p.id), [post.id])
+  assert.equal((await api('boards?milestone=none')).totalPostCount, (await api('boards')).totalPostCount - 1)
   const excluded = await api('admin/posts?milestone!=' + a.id)
   assert.ok(!excluded.data.some((p: { id: string }) => p.id === post.id))
   assert.ok(excluded.data.some((p: { id: string }) => p.id === other.id))
@@ -49,6 +59,7 @@ test('multiple milestones, scoped queries, color changes and deletion', { skip: 
   assert.equal((await assign(b.id, false))[0].color, '#FFFFFF')
   await assign(b.id, false)
   await api(path + '/' + a.id, undefined, 'DELETE')
+  assert.ok((await api('posts?milestone=none')).data.some((p: { id: string }) => p.id === post.id))
   const detail = await api('posts/' + post.slug)
   assert.equal(detail.milestones?.length ?? 0, 0)
   assert.equal(detail.commentCount, 4)

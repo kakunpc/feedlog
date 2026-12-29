@@ -31,7 +31,10 @@ const fieldDefs = computed(() => [
   },
   {
     key: 'milestone' as FieldKey, kind: 'enum' as const, label: t('milestone.title'), icon: 'lucide:flag', searchable: true,
-    options: (milestones.value ?? []).map(m => ({ value: m.id, label: m.name, color: m.color })),
+    options: [
+      { value: 'none', label: t('milestone.unassigned'), exclusive: true },
+      ...(milestones.value ?? []).map(m => ({ value: m.id, label: m.name, color: m.color })),
+    ],
   },
   {
     key: 'author' as FieldKey, kind: 'enum' as const, label: t('dashboard.filter.author'), icon: 'lucide:user', searchable: true,

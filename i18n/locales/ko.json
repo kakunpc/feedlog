@@ -1,5 +1,6 @@
 {
   "milestone": {
+    "unassigned": "마일스톤 미지정",
     "palette": "추천 색상",
     "added": "마일스톤 ‘{name}’ 추가",
     "removed": "마일스톤 ‘{name}’ 해제",

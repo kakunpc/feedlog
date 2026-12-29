@@ -8,6 +8,7 @@ export interface FilterValueOption {
   value: string
   label: string
   sub?: string
+  exclusive?: boolean
   color?: string
   image?: string | null
 }
@@ -50,7 +51,9 @@ function toggleValue(value: string) {
   }
   const next = props.values.includes(value)
     ? props.values.filter(v => v !== value)
-    : [...props.values, value]
+    : props.options.find(o => o.value === value)?.exclusive
+      ? [value]
+      : [...props.values.filter(v => !props.options.some(o => o.value === v && o.exclusive)), value]
   emit('update:values', next)
 }
 

@@ -14,6 +14,7 @@ defineEmits<{ toggle: [item: Milestone] }>()
       </button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="start" class="max-h-72 w-60 overflow-y-auto">
+      <slot />
       <DropdownMenuItem
         v-for="item in items" :key="item.id"
         :disabled="busy" class="cursor-pointer gap-2"

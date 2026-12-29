@@ -1,5 +1,6 @@
 {
   "milestone": {
+    "unassigned": "Sans jalon",
     "palette": "Couleurs suggérées",
     "added": "Jalon « {name} » ajouté",
     "removed": "Jalon « {name} » retiré",
