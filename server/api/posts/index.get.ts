@@ -1,3 +1,4 @@
+import { parseMilestoneFilter } from '../../utils/postFilterConditions'
 import { listPublicFeedback } from '#layers/feedlog/server/services/feedback-web-queries'
 import { parseUuidIdsParam, resolveReadTranslationContext } from '#layers/feedlog/server/utils/read-translation'
 import { parseStatusParam } from '#layers/feedlog/shared/types/post'
@@ -20,5 +21,5 @@ export default defineEventHandler(async (event): Promise<CursorPaginatedList<Pos
   const orgId = event.context.orgId!
   const translate = await resolveReadTranslationContext(event, orgId, locale, { public: true })
 
-  return listPublicFeedback({ db: useDB(), orgId }, { boardId, milestone: parseUuidIdsParam(query.milestone, 100), status: statuses, sort, order, cursor, pageSize, locale, ids, translate }, session?.user.id)
+  return listPublicFeedback({ db: useDB(), orgId }, { boardId, milestone: parseMilestoneFilter(query.milestone), status: statuses, sort, order, cursor, pageSize, locale, ids, translate }, session?.user.id)
 })

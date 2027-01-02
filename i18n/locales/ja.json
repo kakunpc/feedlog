@@ -1,5 +1,6 @@
 {
   "milestone": {
+    "unassigned": "マイルストーン未指定",
     "palette": "おすすめの色",
     "added": "マイルストーン「{name}」を追加",
     "removed": "マイルストーン「{name}」を解除",

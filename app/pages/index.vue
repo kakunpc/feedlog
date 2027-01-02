@@ -60,11 +60,17 @@ const sortBy = ref<'top' | 'recent'>('recent')
 // the default and every other selection is a shareable link. Unrecognised values
 // fall back to the default rather than emptying the board.
 const { data: milestones } = await useFetch<Milestone[]>('/api/milestones')
+const unassigned = computed(() => route.query.milestone === 'none')
 const selectedMilestones = computed(() => {
   const ids = new Set(String(route.query.milestone ?? '').split(','))
   return (milestones.value ?? []).filter(m => ids.has(m.id))
 })
-const milestoneParam = computed(() => selectedMilestones.value.map(m => m.id).join(',') || undefined)
+const selectedIds = computed(() => unassigned.value ? ['none'] : selectedMilestones.value.map(m => m.id))
+const milestoneParam = computed(() => selectedIds.value.join(',') || undefined)
+
+function toggleUnassigned() {
+  router.push({ query: { ...route.query, milestone: unassigned.value ? undefined : 'none' } })
+}
 
 function toggleMilestone(item?: Milestone) {
   const ids = new Set(selectedMilestones.value.map(m => m.id))
@@ -488,8 +494,17 @@ async function handleVote(post: PostListItem) {
       @new-request="openSubmit()"
     />
 
-    <div v-if="milestones?.length" class="flex flex-wrap items-center gap-2">
-      <MilestonePicker :items="milestones" :selected="selectedMilestones.map(m => m.id)" @toggle="toggleMilestone" />
+    <div v-if="milestones?.length || unassigned" class="flex flex-wrap items-center gap-2">
+      <MilestonePicker :items="milestones ?? []" :selected="selectedIds" @toggle="toggleMilestone">
+        <DropdownMenuItem class="cursor-pointer gap-2" role="menuitemcheckbox" :aria-checked="unassigned" @select.prevent="toggleUnassigned">
+          <span class="w-4"><Icon v-if="unassigned" name="lucide:check" size="15" /></span>
+          {{ $t('milestone.unassigned') }}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+      </MilestonePicker>
+      <button v-if="unassigned" class="inline-flex items-center gap-1 rounded-full bg-secondary px-3 py-1 text-xs font-semibold" @click="toggleUnassigned">
+        {{ $t('milestone.unassigned') }} <Icon name="lucide:x" size="14" />
+      </button>
       <button v-for="item in selectedMilestones" :key="item.id" class="inline-flex max-w-full items-center gap-1" @click="toggleMilestone(item)">
         <MilestoneBadge :item="item" />
         <Icon name="lucide:x" size="14" />

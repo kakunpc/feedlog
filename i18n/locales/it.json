@@ -1,5 +1,6 @@
 {
   "milestone": {
+    "unassigned": "Senza traguardo",
     "palette": "Colori consigliati",
     "added": "Traguardo “{name}” aggiunto",
     "removed": "Traguardo “{name}” rimosso",

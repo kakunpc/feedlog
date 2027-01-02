@@ -1,9 +1,8 @@
 import { milestonesByPost } from '../../services/milestones'
-import { parseUuidIdsParam } from '../../utils/read-translation'
 import { eq, and, inArray, sql } from 'drizzle-orm'
 import { post, postSearch, user, vote } from '#layers/feedlog/server/db/schemas'
 import { parseStatusParam } from '#layers/feedlog/shared/types/post'
-import { postFilterConditions } from '#layers/feedlog/server/utils/postFilterConditions'
+import { parseMilestoneFilter, postFilterConditions } from '#layers/feedlog/server/utils/postFilterConditions'
 
 // GET /api/posts/search?q=&status= — Public semantic search over an org's feedback.
 //
@@ -20,7 +19,7 @@ export default defineEventHandler(async (event) => {
   const session = await getUserSession(event)
   const query = getQuery(event)
   const orgId = event.context.orgId!
-  const filter = { orgId, milestone: parseUuidIdsParam(query.milestone, 100), status: parseStatusParam(query.status), merged: 'canonical_only' as const }
+  const filter = { orgId, milestone: parseMilestoneFilter(query.milestone), status: parseStatusParam(query.status), merged: 'canonical_only' as const }
 
   const q = ((query.q as string | undefined) ?? '').trim()
   if (!q) return { data: [] as PostListItem[] }
